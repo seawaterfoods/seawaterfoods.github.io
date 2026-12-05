@@ -25,6 +25,7 @@ var Help = (function () {
     { id: 'cart', group: '購物流程', title: '購物車與運費計算', hint: '加入商品後打開購物車' },
     { id: 'checkout', group: '購物流程', title: '下單：防超賣與冪等', hint: '結帳後展開「再送一次」' },
     { id: 'order-state', group: '購物流程', title: '訂單狀態機', hint: '訂單卡片上的狀態旁有 ?' },
+    { id: 'payment', group: '購物流程', title: '模擬金流：信用卡付款', hint: '選信用卡結帳，用測試卡號付款' },
     { id: 'order-lookup', group: '購物流程', title: '查詢訂單與資料存取控制', hint: '右上角「🔎 查訂單」' },
     { id: 'jwt', group: '會員與權限', title: 'JWT 登入流程', hint: '右上角「登入」→ 一鍵登入，再點名字看 token' },
     { id: 'password', group: '會員與權限', title: '密碼雜湊與登入防護', hint: '故意輸錯密碼 5 次試試' },
