@@ -88,20 +88,28 @@ ctx.route('createOrder', 'public', function (req, user) {
 });
 ```
 
-GAS 端的鎖（`backend/gas/main.js`）：
+GAS 端的鎖（`backend/gas/integrations.js`）：
 
 ```js
-lock: function (fn) {
-  var lock = LockService.getScriptLock();       // 整個專案共用一把鎖
-  if (!lock.tryLock(10000)) throw new ShopError('TOO_MANY_REQUESTS', '目前下單人數較多，請稍後再試');
-  try {
-    repo.clearCache();                           // 拿到鎖之後重新讀取，避免用到舊資料
-    var result = fn();
-    SpreadsheetApp.flush();                      // 確保寫入完成才放鎖
-    return result;
-  } finally {
-    lock.releaseLock();
-  }
+var _gasLockDepth = 0;
+
+function gasLock(repo) {
+  return function (fn) {
+    // 可重入：createOrder 已持有鎖時，內部的 transitionOrder 再呼叫 withLock 不能卡住自己
+    if (_gasLockDepth > 0) { _gasLockDepth++; try { return fn(); } finally { _gasLockDepth--; } }
+
+    var lock = LockService.getScriptLock();       // 整個專案共用一把鎖
+    if (!lock.tryLock(10000)) throw new ShopError('TOO_MANY_REQUESTS', '目前下單人數較多，請稍後再試');
+    _gasLockDepth = 1;
+    try {
+      repo.clearCache();                           // 拿到鎖之後重新讀取，避免用到舊資料
+      return fn();
+    } finally {
+      SpreadsheetApp.flush();                      // 確保寫入完成才放鎖
+      _gasLockDepth = 0;
+      lock.releaseLock();
+    }
+  };
 }
 ```
 

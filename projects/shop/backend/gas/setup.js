@@ -1,0 +1,85 @@
+/**
+ * 安裝與維運函式：在 Apps Script 編輯器上方選擇函式後按「執行」。
+ *
+ * setup()               第一次部署前執行：建立試算表、產生金鑰、寫入示範資料、安裝每日重置
+ * dailyReset()          每日 04:00 由觸發器呼叫
+ * setTelegramWebhook()  設定好 TELEGRAM_BOT_TOKEN 與 WEB_APP_URL 後執行
+ * testLlm()             測試 NVIDIA API Key 是否可用
+ * showStatus()          列出目前設定（金鑰只顯示是否存在）
+ */
+function setup() {
+  var props = gasProps();
+  var ssId = props.getProperty('SHEET_ID');
+  var ss;
+  if (ssId) {
+    ss = SpreadsheetApp.openById(ssId);
+  } else {
+    // 試算表建立在「執行 setup 的帳號」自己的雲端硬碟
+    ss = SpreadsheetApp.create('海味鮮市 示範資料庫');
+    props.setProperty('SHEET_ID', ss.getId());
+  }
+  if (!props.getProperty('JWT_SECRET')) props.setProperty('JWT_SECRET', gasRandomHex(64));
+  if (!props.getProperty('TELEGRAM_WEBHOOK_SECRET')) props.setProperty('TELEGRAM_WEBHOOK_SECRET', gasRandomHex(32));
+  if (!props.getProperty('NVIDIA_MODEL')) props.setProperty('NVIDIA_MODEL', GAS_DEFAULT_MODEL);
+
+  _gasService = null;
+  getService().seed();
+  removeDefaultSheet(ss);
+  installDailyReset();
+
+  Logger.log('完成。試算表：' + ss.getUrl());
+  Logger.log('下一步：部署 → 新增部署作業 → 網頁應用程式（執行身分：我；存取權：所有人），把 /exec 網址填到 config.js 的 apiUrl。');
+}
+
+function removeDefaultSheet(ss) {
+  ['工作表1', 'Sheet1'].forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (sh && ss.getSheets().length > 1 && sh.getLastRow() === 0) ss.deleteSheet(sh);
+  });
+}
+
+function installDailyReset() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'dailyReset'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });         // 避免重複安裝
+  ScriptApp.newTrigger('dailyReset').timeBased().atHour(4).everyDays(1).inTimezone('Asia/Taipei').create();
+}
+
+function dailyReset() {
+  var s = getService();
+  gasLock(gasDeps().repo)(function () { s.seed(); });
+  Logger.log('示範資料已重置');
+}
+
+function setTelegramWebhook() {
+  var props = gasProps();
+  var token = props.getProperty('TELEGRAM_BOT_TOKEN');
+  var url = props.getProperty('WEB_APP_URL');
+  if (!token || !url) throw new Error('請先在 Script Properties 設定 TELEGRAM_BOT_TOKEN 與 WEB_APP_URL');
+  var hook = url + '?tg=' + props.getProperty('TELEGRAM_WEBHOOK_SECRET');
+  var res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/setWebhook', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ url: hook, allowed_updates: ['message'], drop_pending_updates: true }),
+    muteHttpExceptions: true
+  });
+  Logger.log(res.getContentText());
+}
+
+function testLlm() {
+  Logger.log(gasLlm([
+    { role: 'system', content: '你是海鮮電商的客服，請用繁體中文簡短回答。' },
+    { role: 'user', content: '請用一句話介紹你自己。' }
+  ]));
+}
+
+function showStatus() {
+  var p = gasProps().getProperties();
+  ['SHEET_ID', 'NVIDIA_MODEL', 'MAIL_ENABLED', 'TELEGRAM_ADMIN_CHAT', 'WEB_APP_URL'].forEach(function (k) {
+    Logger.log(k + ' = ' + (p[k] || '（未設定）'));
+  });
+  ['JWT_SECRET', 'NVIDIA_API_KEY', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET'].forEach(function (k) {
+    Logger.log(k + ' = ' + (p[k] ? '已設定' : '（未設定）'));
+  });
+  Logger.log('觸發器：' + ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).join(', '));
+}

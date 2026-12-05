@@ -2,7 +2,8 @@
 /**
  * 海味鮮市後端核心測試（不需安裝套件，Node 18+）
  *
- *   node tools/test-shop.mjs
+ *   node tools/test-shop.mjs           記憶體 Repository
+ *   node tools/test-shop.mjs --sheet   GAS 的 SheetRepo + 模擬試算表（值一律轉成字串）
  *
  * 以 node:vm 載入與 GAS／瀏覽器完全相同的 backend/core/*.js，
  * 注入記憶體版 Repository 後直接呼叫 service.handle()。
@@ -14,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { fakeSpreadsheet } from './lib/fake-sheets.mjs';
+
+const USE_SHEET = process.argv.includes('--sheet');
 
 const root = join(fileURLToPath(import.meta.url), '..', '..');
 const core = join(root, 'projects', 'shop', 'backend', 'core');
@@ -26,6 +30,8 @@ function loadCore() {
   for (const f of [...files, ...modules, 'service.js']) {
     vm.runInContext(readFileSync(join(core, f), 'utf8'), context, { filename: f });
   }
+  // GAS 的 Sheets Repository（只定義函式，不會呼叫任何 GAS API）
+  vm.runInContext(readFileSync(join(core, '..', 'gas', 'sheet-repo.js'), 'utf8'), context, { filename: 'gas/sheet-repo.js' });
   return context;
 }
 
@@ -61,7 +67,8 @@ export function createTestService(extraDeps = {}) {
     clear: k => { delete counters[k]; }
   };
   const deps = {
-    repo: memoryRepo(),
+    // --sheet：改用 GAS 的 SheetRepo + 模擬試算表，驗證「所有值都是字串」時核心程式仍正確
+    repo: USE_SHEET ? ctx.SheetRepo(fakeSpreadsheet()) : memoryRepo(),
     randomHex: n => randomBytes(Math.ceil(n / 2)).toString('hex').slice(0, n),
     secret: 'test-secret',
     now: () => new Date(),
@@ -118,5 +125,5 @@ for (const t of tests) {
     console.log('  ✘ ' + t.name + '\n    ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n    '));
   }
 }
-console.log(`\n${tests.length - failed}/${tests.length} 通過`);
+console.log(`\n${tests.length - failed}/${tests.length} 通過${USE_SHEET ? "（SheetRepo）" : ""}`);
 process.exit(failed ? 1 : 0);

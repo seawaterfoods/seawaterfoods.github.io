@@ -32,6 +32,7 @@ var Help = (function () {
     { id: 'rbac', group: '會員與權限', title: '角色權限（RBAC）', hint: '用示範會員呼叫後台 API 會被拒絕' },
     { id: 'ai-chat', group: '客服', title: 'AI 客服（LLM）', hint: '右下角 💬 客服，問「運費怎麼算？」' },
     { id: 'human-handoff', group: '客服', title: '真人接手', hint: '客服輸入 /human，再到後台 💬 客服回覆' },
+    { id: 'telegram', group: '客服', title: 'Telegram Bot', hint: '頁尾 Telegram 區塊（Live 模式）' },
     { id: 'admin', group: '管理後台', title: '後台：訂單流轉與商品管理', hint: '一鍵登入管理員 → 🧰 後台' },
     { id: 'email', group: '管理後台', title: 'Email 通知與 Outbox', hint: '下單填 Email，後台看寄信紀錄' },
     { id: 'reset', group: '管理後台', title: '重置示範資料與排程', hint: '後台 → ⚙️ 系統' }

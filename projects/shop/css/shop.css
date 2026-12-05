@@ -272,3 +272,4 @@ footer.foot { background: var(--ink); color: #c9d6e0; padding: 36px 16px 110px; 
 .ca-mode { font-size: 11px; border-radius: 999px; padding: 0 6px; background: var(--soft); color: var(--sea); }
 .ca-mode.human { background: var(--coral); color: #fff; }
 @media (max-width: 720px) { .chat-admin { grid-template-columns: 1fr; height: auto; } .chat-admin aside { max-height: 200px; } .chat-admin section { height: 60vh; } }
+.tg-qr { display: block; border-radius: 10px; background: #fff; margin: 6px 0; }
