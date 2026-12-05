@@ -73,6 +73,42 @@ push 之後 GitHub Actions 會自動重新產生 `posts.json`。本機預覽時�
 - 支援 GitHub 風格 Markdown、程式碼高亮，以及 ` ```mermaid ` 流程圖
 - `<!-- more -->` 之前的文字是列表摘要
 
+## 海味鮮市（projects/shop）
+
+可以實際操作的海鮮電商示範，網址 `/projects/shop/`。每個功能旁的「？」會打開實作說明：流程圖、本站程式碼、Java 21 + Spring Boot 3 對照與面試重點。
+
+| 功能 | 說明文件 |
+|---|---|
+| 架構、跨網域呼叫 GAS、Demo 模式 | `explain/architecture.md`、`transport.md`、`demo-mode.md` |
+| 商品、購物車、下單防超賣與冪等、訂單狀態機、模擬金流、查訂單 | `products.md`、`cart.md`、`checkout.md`、`order-state.md`、`payment.md`、`order-lookup.md` |
+| JWT、密碼雜湊與登入防護、RBAC | `jwt.md`、`password.md`、`rbac.md` |
+| AI 客服、真人接手、Telegram Bot | `ai-chat.md`、`human-handoff.md`、`telegram.md` |
+| 後台、Email outbox、重置示範資料 | `admin.md`、`email.md`、`reset.md` |
+
+### 兩種模式
+
+- **Demo 模式**（預設）：後端核心 `backend/core/` 直接在瀏覽器執行，資料存在 localStorage，不需要任何部署。
+- **Live 模式**：同一份核心部署到 Google Apps Script，資料存在 Google Sheets。部署步驟見 [projects/shop/DEPLOY.md](projects/shop/DEPLOY.md)。
+
+### 現場 Demo 建議順序
+
+1. 商店頁上方黃色提示列「看實作說明總覽」，說明架構與兩種模式
+2. 加入購物車 → 結帳（選信用卡）→ 結果頁展開「再送一次」示範冪等
+3. 用測試卡號 `4000 0000 0000 0002` 付款失敗，再用 `4242 4242 4242 4242` 付款成功
+4. 右上角「登入」→「👤 示範會員」一鍵登入，再點名字看 JWT 內容
+5. 右下角客服：問運費、問商品、輸入 `/human`
+6. 改用「管理員」登入 → 後台：推進訂單狀態、看寄信紀錄、回覆客服、系統頁「併發下單測試」
+7. 右上角「🛠 API」看每一次請求與回應
+8. 結束前到後台「系統」重置示範資料
+
+### 測試
+
+```bash
+node tools/test-shop.mjs           # 後端核心（記憶體 Repository）
+node tools/test-shop.mjs --sheet   # 後端核心 + GAS 的 Sheets Repository（模擬試算表）
+node tools/test-gas.mjs            # GAS 部署層冒煙測試
+```
+
 ## GitHub Pages 設定
 
 Settings → Pages → Source 選 **Deploy from a branch**，Branch 選 `master`、資料夾選 `/ (root)`。
