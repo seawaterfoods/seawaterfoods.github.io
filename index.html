@@ -198,7 +198,7 @@
   fetch('/blog/posts.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (posts) {
     document.getElementById('latestPosts').innerHTML = '<ul style="margin:0;padding-left:20px">' +
       posts.slice(0, 3).map(function (p) {
-        return '<li><a href="/blog/post.html?p=' + encodeURIComponent(p.slug) + '">' + Site.esc(p.title) + '</a></li>';
+        return '<li><a href="/blog/post/?p=' + encodeURIComponent(p.slug) + '">' + Site.esc(p.title) + '</a></li>';
       }).join('') + '</ul>';
   }).catch(function () { document.getElementById('latestPosts').textContent = ''; });
 </script>

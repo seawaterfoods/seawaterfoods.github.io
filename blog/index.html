@@ -60,7 +60,7 @@
     });
     if (!list.length) { $('list').innerHTML = '<div class="empty">沒有符合的日誌</div>'; return; }
     $('list').innerHTML = list.map(function (p) {
-      var url = 'post.html?p=' + encodeURIComponent(p.slug);
+      var url = 'post/?p=' + encodeURIComponent(p.slug);
       return '<article class="card post-item">' +
         (p.cover ? '<a href="' + url + '"><img class="cover" loading="lazy" src="' + Site.esc(p.cover) + '" alt=""></a>' : '<div></div>') +
         '<div><h3><a href="' + url + '">' + Site.esc(p.title) + '</a></h3>' +

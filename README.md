@@ -13,7 +13,7 @@
 ├─ assets/                    共用 CSS / JS（header、深色模式、Markdown 渲染）
 ├─ blog/
 │   ├─ index.html             日誌列表（搜尋、標籤篩選）
-│   ├─ post.html              日誌閱讀頁（?p=檔名）
+│   ├─ post/index.html        日誌閱讀頁（/blog/post/?p=檔名）
 │   ├─ posts/*.md             日誌原稿（沿用 Hexo front-matter 格式）
 │   ├─ img/                   日誌圖片
 │   └─ posts.json             日誌索引（工具產生）
@@ -33,7 +33,7 @@
 - **Node**：`npx serve .`，打開 http://localhost:3000
 - **Python**：`python -m http.server 8000`，打開 http://localhost:8000
 
-> 網站使用 `/` 開頭的絕對路徑，請從 repo 根目錄啟動伺服器。
+> 網站使用 `/` 開頭的絕對路徑，請從 repo 根目錄啟動伺服器。日誌閱讀頁放在 `blog/post/index.html`（網址 `/blog/post/?p=檔名`），這樣各種靜態伺服器都不會吃掉查詢參數。
 
 ## 新增日誌
 

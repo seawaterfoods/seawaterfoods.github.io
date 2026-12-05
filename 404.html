@@ -10,7 +10,7 @@
       var p = decodeURIComponent(location.pathname);
       var m;
       if ((m = /^\/seawaterfoods\/\d{4}\/\d{2}\/\d{2}\/([^/]+)/.exec(p))) {
-        location.replace('/blog/post.html?p=' + encodeURIComponent(m[1]));
+        location.replace('/blog/post/?p=' + encodeURIComponent(m[1]));
       } else if ((m = /^\/seawaterfoods\/tags\/([^/]+)/.exec(p))) {
         location.replace('/blog/?tag=' + encodeURIComponent(m[1]));
       } else if (/^\/(seawaterfoods\/)?2048(\/|$)/.test(p)) {
