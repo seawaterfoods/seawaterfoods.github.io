@@ -29,7 +29,10 @@ var Help = (function () {
     { id: 'order-lookup', group: '購物流程', title: '查詢訂單與資料存取控制', hint: '右上角「🔎 查訂單」' },
     { id: 'jwt', group: '會員與權限', title: 'JWT 登入流程', hint: '右上角「登入」→ 一鍵登入，再點名字看 token' },
     { id: 'password', group: '會員與權限', title: '密碼雜湊與登入防護', hint: '故意輸錯密碼 5 次試試' },
-    { id: 'rbac', group: '會員與權限', title: '角色權限（RBAC）', hint: '用示範會員呼叫後台 API 會被拒絕' }
+    { id: 'rbac', group: '會員與權限', title: '角色權限（RBAC）', hint: '用示範會員呼叫後台 API 會被拒絕' },
+    { id: 'admin', group: '管理後台', title: '後台：訂單流轉與商品管理', hint: '一鍵登入管理員 → 🧰 後台' },
+    { id: 'email', group: '管理後台', title: 'Email 通知與 Outbox', hint: '下單填 Email，後台看寄信紀錄' },
+    { id: 'reset', group: '管理後台', title: '重置示範資料與排程', hint: '後台 → ⚙️ 系統' }
   ];
 
   var cache = {};
