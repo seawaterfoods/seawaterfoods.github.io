@@ -1,0 +1,87 @@
+# 海味鮮市：部署到 Google Apps Script
+
+不部署也能用：前端預設是 **Demo 模式**，後端程式直接在瀏覽器執行。以下步驟是要啟用 **Live 模式**（資料存在 Google Sheets、真的寄信、AI 客服接 NVIDIA 模型、Telegram Bot）。
+
+## 權限說明
+
+- 所有資源都建立在**你自己的 Google 帳號**底下：試算表由 `setup()` 用 `SpreadsheetApp.create()` 建立在你的雲端硬碟，不需要開放雲端硬碟給任何人。
+- 授權範圍（`appsscript.json` 的 `oauthScopes`）只有四項：試算表、對外連線（NVIDIA / Telegram）、寄信、觸發器。沒有要求完整的 Google Drive 權限。
+- Web App 以「我（部署者）」的身分執行、存取權為「所有人」，訪客不需要登入 Google，也碰不到你的其他檔案，只能透過 `doPost` 呼叫已定義的 API。
+- API Key、JWT 金鑰都存在 Script Properties，不在程式碼與前端裡。
+
+## 1. 準備 clasp
+
+```bash
+npm install -g @google/clasp
+clasp login                       # 用瀏覽器登入你的 Google 帳號
+```
+
+到 <https://script.google.com/home/usersettings> 開啟「Google Apps Script API」。
+
+## 2. 連結 Apps Script 專案
+
+```bash
+cd projects/shop/backend
+cp .clasp.json.example .clasp.json   # 填入 scriptId（專案網址 /projects/ 後面那串）
+clasp push                           # 會覆蓋該專案現有的程式碼
+```
+
+> ⚠️ `clasp push` 會用本資料夾的檔案**取代**專案裡所有程式碼。如果專案裡有要保留的東西，先 `clasp pull` 到別的資料夾備份，或另外建立新專案（`clasp create --type webapp --title 海味鮮市`）。
+
+## 3. 初始化
+
+在 Apps Script 編輯器選擇函式 `setup` → 執行 → 依提示授權。完成後執行紀錄會顯示試算表網址。
+
+`setup()` 會：建立試算表、產生 `JWT_SECRET` 與 `TELEGRAM_WEBHOOK_SECRET`、寫入示範資料、安裝每日 04:00 自動重置。重複執行是安全的。
+
+## 4. 部署 Web App
+
+編輯器右上角「部署」→「新增部署作業」→ 類型「網頁應用程式」：
+
+- 執行身分：**我**
+- 存取權：**所有人**
+
+複製 `/exec` 網址：
+
+1. 填到 `projects/shop/config.js` 的 `apiUrl`
+2. 也填到 Script Properties 的 `WEB_APP_URL`（Telegram 用）
+
+之後修改程式要「管理部署作業」→ 編輯 → 版本選「新版本」，網址才會更新內容（網址不變）。
+
+## 5. 選用功能（專案設定 → 指令碼屬性）
+
+| 屬性 | 用途 |
+|---|---|
+| `NVIDIA_API_KEY` | 到 <https://build.nvidia.com/models> 選模型 → Get API Key。沒設定時客服用規則式回覆 |
+| `NVIDIA_MODEL` | 主模型，預設 `nvidia/nemotron-3.5-lightning-30b-a3b`。必須支援工具呼叫（function calling） |
+| `NVIDIA_FALLBACK_MODEL` | 備援模型，預設 `mistralai/mistral-large-4-1t-a52b`，主模型失敗時使用 |
+| `MAIL_ENABLED` | 設為 `true` 才會真的寄信（個人帳號每日約 100 封上限） |
+| `TELEGRAM_BOT_TOKEN` | 向 @BotFather 建立 Bot 取得 |
+| `TELEGRAM_ADMIN_CHAT` | 轉真人時通知誰（你自己的 chat id） |
+
+設定後可以執行：
+
+- `testLlm`：實打一次 LLM（含工具定義），確認金鑰、模型可用，以及模型會不會呼叫工具。預設模型取自 [linyork/customer-service](https://github.com/linyork/customer-service) 在 2026/11/22 的實測，NVIDIA 的模型目錄會變動，回 404 就換一個模型
+- `setTelegramWebhook`：設定 Telegram Webhook（需要 `TELEGRAM_BOT_TOKEN` 與 `WEB_APP_URL`），並把 Bot username 填到 `config.js` 的 `telegramBot`
+- `showStatus`：檢查目前設定
+
+## 6. 本機測試
+
+```bash
+node tools/test-shop.mjs           # 核心邏輯（記憶體 Repository）
+node tools/test-shop.mjs --sheet   # 核心邏輯 + GAS 的 SheetRepo（模擬試算表，值一律是字串）
+node tools/test-gas.mjs            # GAS 部署層冒煙測試（模擬 GAS 全域服務）
+```
+
+## 檔案對照
+
+```
+backend/
+├─ appsscript.json        GAS 設定：時區、V8、授權範圍、Web App
+├─ core/                  與瀏覽器 Demo 模式共用的後端核心
+└─ gas/
+   ├─ main.js             doGet / doPost、Telegram Webhook
+   ├─ integrations.js     鎖、計數器、LLM、MailApp、Telegram、getService()
+   ├─ sheet-repo.js       Google Sheets Repository
+   └─ setup.js            setup、dailyReset、setTelegramWebhook、testLlm、showStatus
+```

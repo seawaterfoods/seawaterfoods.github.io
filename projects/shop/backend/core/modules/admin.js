@@ -1,0 +1,109 @@
+/**
+ * 管理後台模組（全部需要 admin 角色）
+ *
+ * adminOrders       訂單列表＋統計
+ * adminSetStatus    依狀態機變更訂單狀態
+ * adminProducts     全部商品（含已下架）
+ * adminSaveProduct  新增／修改商品
+ * adminDeleteProduct 下架商品（軟刪除）
+ * adminOutbox       寄信紀錄
+ * resetDemo         重置示範資料
+ *
+ * Java 對照：@RestController @RequestMapping("/api/admin") + @PreAuthorize("hasRole('ADMIN')")
+ */
+var ShopModules = ShopModules || [];
+ShopModules.push(function (ctx) {
+  // 狀態常數由 orders 模組提供；模組載入順序不固定，所以在 handler 內才取用
+  var COLOR = /^#[0-9a-fA-F]{6}$/;
+
+  ctx.route('adminOrders', 'admin', function (req) {
+    var status = req.status ? String(req.status) : '';
+    var q = String(req.q || '').trim().toLowerCase();
+    var all = ctx.repo.list('orders');
+    var S = ctx.ORDER_STATUS;
+
+    var stats = { count: all.length, revenue: 0, byStatus: {} };
+    Object.keys(S).forEach(function (k) { stats.byStatus[S[k]] = 0; });
+    all.forEach(function (o) {
+      stats.byStatus[o.status] = (stats.byStatus[o.status] || 0) + 1;
+      if (o.status === S.PAID || o.status === S.SHIPPED || o.status === S.DONE) stats.revenue += Number(o.total);
+    });
+    stats.lowStock = ctx.repo.list('products')
+      .filter(function (p) { return ctx.bool(p.active) && Number(p.stock) <= 5; })
+      .map(function (p) { return { id: p.id, name: p.name, stock: Number(p.stock) }; });
+
+    var orders = all
+      .filter(function (o) { return !status || o.status === status; })
+      .filter(function (o) { return !q || (o.order_id + o.customer_name + o.phone).toLowerCase().indexOf(q) >= 0; })
+      .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
+      .slice(0, 100)
+      .map(function (o) {
+        var v = ctx.orderView(o, { full: true });
+        v.payments = (ctx.paymentsOf ? ctx.paymentsOf(o.order_id) : []).map(function (p) {
+          return { payment_id: p.payment_id, result: p.result, card: p.card_brand + ' *' + p.card_last4, at: p.created_at, message: p.message };
+        });
+        return v;
+      });
+    return { orders: orders, stats: stats };
+  });
+
+  ctx.route('adminSetStatus', 'admin', function (req, user) {
+    var to = ctx.text(req.status, '狀態');
+    var note = ctx.text(req.note, '備註', { optional: true, max: 100 });
+    return { order: ctx.transitionOrder(ctx.text(req.order_id, '訂單編號'), to, { type: 'admin', name: user.name }, note) };
+  });
+
+  ctx.route('adminProducts', 'admin', function () {
+    return { products: ctx.repo.list('products').map(ctx.productView) };
+  });
+
+  ctx.route('adminSaveProduct', 'admin', function (req) {
+    var p = req.product || {};
+    var data = {
+      name: ctx.text(p.name, '品名', { max: 40 }),
+      category: ctx.text(p.category, '分類', { max: 20 }),
+      origin: ctx.text(p.origin, '產地', { max: 20 }),
+      unit: ctx.text(p.unit, '規格', { max: 30 }),
+      price: ctx.int(p.price, '價格', 1, 100000),
+      stock: ctx.int(p.stock, '庫存', 0, 9999),
+      emoji: ctx.text(p.emoji || '🐟', '圖示', { max: 8 }),
+      color: ctx.text(p.color || '#2a9d8f', '顏色', { pattern: COLOR }),
+      description: ctx.text(p.description, '說明', { optional: true, max: 300 }),
+      active: p.active === undefined ? true : ctx.bool(p.active),
+      updated_at: ctx.nowText()
+    };
+    return ctx.withLock(function () {
+      if (p.id) {
+        if (!ctx.find('products', 'id', p.id)) throw ctx.error('NOT_FOUND', '查無商品 ' + p.id);
+        return { product: ctx.productView(ctx.repo.update('products', 'id', p.id, data)) };
+      }
+      var max = 0;
+      ctx.repo.list('products').forEach(function (x) { var n = Number(String(x.id).slice(1)); if (n > max) max = n; });
+      data.id = 'P' + ('00' + (max + 1)).slice(-3);
+      ctx.repo.insert('products', data);
+      return { product: ctx.productView(data), created: true };
+    });
+  });
+
+  /** 下架而不是刪除：歷史訂單仍會參照這個商品 */
+  ctx.route('adminDeleteProduct', 'admin', function (req) {
+    var id = ctx.text(req.id, '商品編號');
+    if (!ctx.find('products', 'id', id)) throw ctx.error('NOT_FOUND', '查無商品 ' + id);
+    return { product: ctx.productView(ctx.repo.update('products', 'id', id, { active: false, updated_at: ctx.nowText() })) };
+  });
+
+  ctx.route('adminOutbox', 'admin', function () {
+    var mails = ctx.repo.list('outbox')
+      .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
+      .slice(0, 50);
+    return { mails: mails };
+  });
+
+  ctx.route('resetDemo', 'admin', function () {
+    if (ctx.deps.cooldown && !ctx.deps.cooldown('resetDemo', 30)) {
+      throw ctx.error('TOO_MANY_REQUESTS', '30 秒內只能重置一次');
+    }
+    ctx.withLock(function () { ctx.seed(); });
+    return { message: '示範資料已重置' };
+  });
+});

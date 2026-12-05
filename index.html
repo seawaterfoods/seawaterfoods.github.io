@@ -1,6 +1,207 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta http-equiv="refresh" content="0;url=/seawaterfoods/" />
-  </head>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joe Wu｜Java 後端工程師</title>
+  <meta name="description" content="吳健均（Joe Wu）的作品集與學習日誌：Java / Spring Boot 後端、金流支付、微服務與系統上雲。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- ========== Hero ========== -->
+  <section class="hero">
+    <p class="hello">Hi, I'm Joe Wu（吳健均）</p>
+    <h1>Java 後端工程師<br>做金流、電商與舊系統重建</h1>
+    <p class="lead">
+      以 Java / Spring Boot 為主力，做過電商平台、銀行核心交易、金流支付與保險業報表系統。
+      平常習慣先把業務規則整理清楚再動手寫，交付時附上測試與文件。
+    </p>
+    <div class="actions">
+      <a class="btn" href="/projects/shop/">▶ 看線上作品：海味鮮市</a>
+      <a class="btn ghost" href="/blog/">學習日誌</a>
+      <a class="btn ghost" href="https://github.com/seawaterfoods" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </section>
+
+  <!-- ========== 作品 ========== -->
+  <section class="section" id="projects">
+    <h2>作品</h2>
+    <p class="sub">每個作品都可以直接在瀏覽器打開操作，不需要安裝。</p>
+    <div class="grid cols-2">
+      <article class="card project featured">
+        <div class="icon">🦐</div>
+        <h3>海味鮮市｜電商全流程示範</h3>
+        <p>
+          會員 JWT 登入、角色權限、下單防超賣與冪等、訂單狀態機、模擬金流、管理後台、
+          Email 通知、LLM 客服與轉真人、Telegram Bot。
+        </p>
+        <p>
+          每個功能旁都有 <b>？</b> 按鈕，點開可看流程圖、本站實作，以及對應的
+          <b>Java 21 + Spring Boot 3</b> 寫法。
+        </p>
+        <div>
+          <span class="tag">Google Apps Script</span><span class="tag">JWT</span>
+          <span class="tag">Spring Boot 對照</span><span class="tag">LLM</span>
+        </div>
+        <div class="links">
+          <a href="/projects/shop/">開啟網站 →</a>
+          <a href="/projects/shop/?guide=1">面試導覽 →</a>
+        </div>
+      </article>
+
+      <article class="card project">
+        <div class="icon">☕</div>
+        <h3>Java 練習：設計模式與 LeetCode</h3>
+        <p>
+          讀《Head First Design Patterns》時寫的練習：Adapter、Command、Composite、Decorator 等，
+          以及部分 LeetCode 題解。可以在線上直接瀏覽原始碼。
+        </p>
+        <div><span class="tag">Java</span><span class="tag">Design Pattern</span><span class="tag">LeetCode</span></div>
+        <div class="links"><a href="/projects/java-practice/">瀏覽原始碼 →</a></div>
+      </article>
+
+      <article class="card project">
+        <div class="icon">🧩</div>
+        <h3>2048</h3>
+        <p>React + TypeScript + Vite 寫的 2048，支援 PWA，可以加到手機桌面離線玩。</p>
+        <div><span class="tag">React</span><span class="tag">TypeScript</span><span class="tag">PWA</span></div>
+        <div class="links"><a href="/projects/2048/">開始遊戲 →</a></div>
+      </article>
+
+      <article class="card project">
+        <div class="icon">📓</div>
+        <h3>學習日誌</h3>
+        <p>剛轉職時的學習紀錄：JUnit 5 系列、LeetCode 題解、Java 基礎觀念。</p>
+        <div id="latestPosts" class="muted">載入中…</div>
+        <div class="links"><a href="/blog/">全部日誌 →</a></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========== 技能 ========== -->
+  <section class="section" id="skills">
+    <h2>技能</h2>
+    <p class="sub">實際在工作或接案中用過的技術。</p>
+    <div class="grid cols-3">
+      <div class="card skill-group">
+        <h3>後端</h3>
+        <div class="skills">
+          <span class="tag">Java 17 / 21</span><span class="tag">Spring Boot 3</span><span class="tag">Spring MVC</span>
+          <span class="tag">Spring Security + JWT</span><span class="tag">Spring Data JPA</span><span class="tag">Spring Batch</span>
+          <span class="tag">Spring Cloud</span><span class="tag">AOP</span><span class="tag">Apache POI</span>
+        </div>
+      </div>
+      <div class="card skill-group">
+        <h3>資料與訊息</h3>
+        <div class="skills">
+          <span class="tag">Oracle</span><span class="tag">MySQL</span><span class="tag">Redis</span>
+          <span class="tag">RabbitMQ</span><span class="tag">ETL</span><span class="tag">Tableau</span>
+        </div>
+      </div>
+      <div class="card skill-group">
+        <h3>部署與維運</h3>
+        <div class="skills">
+          <span class="tag">Docker</span><span class="tag">Kubernetes</span><span class="tag">GCP</span>
+          <span class="tag">GitLab CI/CD</span><span class="tag">Gradle / Maven</span>
+        </div>
+      </div>
+      <div class="card skill-group">
+        <h3>整合與認證</h3>
+        <div class="skills">
+          <span class="tag">RESTful API</span><span class="tag">Keycloak（OIDC / SAML）</span>
+          <span class="tag">金流串接</span><span class="tag">EMV 3-D Secure</span><span class="tag">Webhook / 對帳</span>
+        </div>
+      </div>
+      <div class="card skill-group">
+        <h3>品質與文件</h3>
+        <div class="skills">
+          <span class="tag">JUnit 5</span><span class="tag">Mockito</span><span class="tag">Swagger / OpenAPI</span>
+          <span class="tag">Mermaid</span><span class="tag">OWASP Top 10</span>
+        </div>
+      </div>
+      <div class="card skill-group">
+        <h3>前端（能看能改）</h3>
+        <div class="skills">
+          <span class="tag">JavaScript</span><span class="tag">React</span><span class="tag">TypeScript</span>
+          <span class="tag">JavaFX</span><span class="tag">Google Apps Script</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 經歷 ========== -->
+  <section class="section" id="experience">
+    <h2>經歷</h2>
+    <p class="sub">由近到遠。</p>
+    <div class="timeline">
+      <div class="tl-item card">
+        <div class="when">2026/4 – 2026/8</div>
+        <h3>外包接案｜保險業系統</h3>
+        <div class="role">規格撰寫・系統設計・實作交付</div>
+        <ul>
+          <li>共保帳單系統重建：舊系統沒有文件，先做現況分析並整理成規格，再用 Spring Boot 重寫成分層架構，提供 JavaFX 介面與 CLI</li>
+          <li>保費報表自動化：讀取多家保險公司的 Excel 報表彙總產出，歸屬規則外部化成 YAML</li>
+          <li>可配置的 Excel 報表引擎，以及一套 PHP 系統改寫為 Spring Boot + React 的技術升級</li>
+        </ul>
+      </div>
+      <div class="tl-item card">
+        <div class="when">2025/6 – 2026/4</div>
+        <h3>喬睿科技</h3>
+        <div class="role">後端工程師</div>
+        <ul>
+          <li>TapPay 金流核心交易系統：授權、請款、退款、綁卡、對帳</li>
+          <li>先買後付與多條第三方支付通路串接、交易狀態機與對帳設計</li>
+          <li>EMV 3-D Secure 收單端與發卡行端（ACS）開發，正式環境維運與 Hotfix</li>
+        </ul>
+      </div>
+      <div class="tl-item card">
+        <div class="when">2024/10 – 2025/4</div>
+        <h3>沐創資訊</h3>
+        <div class="role">Java 後端工程師</div>
+        <ul>
+          <li>銀行核心交易系統的交易流程與授信檢核邏輯，用 Factory / Strategy / Template Method 抽象化交易類型</li>
+          <li>整合 Google Ads、Facebook Ads、Line Ads 等 5 種以上廣告平台資料，Redis 快取與自動化 Excel 報表</li>
+        </ul>
+      </div>
+      <div class="tl-item card">
+        <div class="when">2021/6 – 2024/2</div>
+        <h3>易貿創投（HKTVMall）</h3>
+        <div class="role">軟體工程師</div>
+        <ul>
+          <li>電商平台後端開發；資料交換服務容器化並部署到 GCP Kubernetes</li>
+          <li>以 Keycloak 建置 OIDC / SAML 單點登入，串接 Google、Facebook 與簡訊 OTP 登入</li>
+          <li>擴充海外多區域配送（策略模式處理各國運費規則）、第三方物流 CMS API（Spring Batch + RabbitMQ）</li>
+          <li>2023 年起參與單體應用拆解為微服務，導入 Spring Cloud 與 GitLab CI/CD</li>
+        </ul>
+      </div>
+      <div class="tl-item card">
+        <div class="when">2019/11 – 2021/4</div>
+        <h3>精誠資訊</h3>
+        <div class="role">軟體工程師</div>
+        <ul>
+          <li>Hybris 電商網站開發，整合綠界、藍新金流的請款與退款模組，以及非同步通知重試</li>
+          <li>PowerBI 報表轉換至 Tableau，查詢效能提升約 50%</li>
+          <li>政府網站 OWASP Top 10 弱點修正並通過第三方資安驗證</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  Site.renderChrome('home');
+  // 首頁顯示最新三篇日誌
+  fetch('/blog/posts.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (posts) {
+    document.getElementById('latestPosts').innerHTML = '<ul style="margin:0;padding-left:20px">' +
+      posts.slice(0, 3).map(function (p) {
+        return '<li><a href="/blog/post/?p=' + encodeURIComponent(p.slug) + '">' + Site.esc(p.title) + '</a></li>';
+      }).join('') + '</ul>';
+  }).catch(function () { document.getElementById('latestPosts').textContent = ''; });
+</script>
+</body>
 </html>

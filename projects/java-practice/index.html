@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Java 練習｜SeaWaterFoods</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link id="hljs-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <section class="section">
+    <h2>Java 練習：設計模式與 LeetCode</h2>
+    <p class="sub">
+      早期讀《Head First Design Patterns》時的練習程式，依套件分類。點左側檔名即可瀏覽原始碼。
+      <span id="count"></span>
+    </p>
+    <div id="patterns" style="margin-bottom:18px"></div>
+    <div class="code-browser">
+      <nav class="card tree" id="tree">載入中…</nav>
+      <div class="viewer">
+        <div class="path" id="path">← 選擇一個檔案</div>
+        <div class="markdown"><pre><code id="code" class="language-java">// 從左側選擇檔案</code></pre></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  Site.renderChrome('projects');
+  Site.syncHljsTheme();
+
+  // 套件名稱對應的中文說明
+  var LABELS = {
+    'designpattern/adapterpattern': '轉接器模式 Adapter',
+    'designpattern/commandpattern': '命令模式 Command',
+    'designpattern/compositepattern': '組合模式 Composite',
+    'designpattern/decoratorpattern': '裝飾者模式 Decorator',
+    'designpattern/factorypattern': '工廠模式 Factory',
+    'designpattern/iteratorpattern': '迭代器模式 Iterator',
+    'designpattern/observerpattern': '觀察者模式 Observer',
+    'designpattern/singletonpattern': '單例模式 Singleton',
+    'designpattern/strategypattern': '策略模式 Strategy',
+    'designpattern/statepattern': '狀態模式 State',
+    'designpattern/templatemethodpattern': '樣板方法 Template Method',
+    'designpattern/facadepattern': '外觀模式 Facade',
+    'designpattern/proxypattern': '代理模式 Proxy',
+    'leetcodetest': 'LeetCode',
+    'basic': 'Java 基礎',
+    'practice': '其他練習'
+  };
+  var PREFIX = 'src/com/joe/';
+  var $ = function (id) { return document.getElementById(id); };
+
+  fetch('files.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (files) {
+    $('count').textContent = '共 ' + files.length + ' 個檔案。';
+    $('tree').innerHTML = renderTree(buildTree(files));
+    renderPatternTags(files);
+    $('tree').addEventListener('click', function (e) {
+      var a = e.target.closest('a[data-file]');
+      if (!a) return;
+      e.preventDefault();
+      open(a.getAttribute('data-file'));
+    });
+    var initial = decodeURIComponent(location.hash.slice(1));
+    if (initial && files.indexOf(initial) >= 0) open(initial);
+  }).catch(function (e) { $('tree').textContent = '讀取失敗：' + e.message; });
+
+  function buildTree(files) {
+    var root = {};
+    files.forEach(function (f) {
+      var parts = f.slice(PREFIX.length).split('/'), node = root;
+      parts.forEach(function (part, i) {
+        if (i === parts.length - 1) { (node.__files = node.__files || []).push(f); return; }
+        node = node[part] = node[part] || {};
+      });
+    });
+    return root;
+  }
+
+  function renderTree(node, path) {
+    path = path || '';
+    var html = '';
+    Object.keys(node).filter(function (k) { return k !== '__files'; }).sort().forEach(function (k) {
+      var full = path ? path + '/' + k : k;
+      var label = LABELS[full] ? k + ' <span class="muted">（' + LABELS[full] + '）</span>' : k;
+      html += '<details' + (path ? '' : ' open') + ' data-path="' + full + '"><summary>📁 ' + label + '</summary>' +
+        renderTree(node[k], full) + '</details>';
+    });
+    (node.__files || []).forEach(function (f) {
+      html += '<a href="#' + encodeURIComponent(f) + '" data-file="' + Site.esc(f) + '">' + Site.esc(f.split('/').pop()) + '</a>';
+    });
+    return html;
+  }
+
+  function renderPatternTags(files) {
+    var keys = Object.keys(LABELS).filter(function (k) {
+      return files.some(function (f) { return f.indexOf(PREFIX + k + '/') === 0; });
+    });
+    $('patterns').innerHTML = keys.map(function (k) {
+      return '<button class="tag" data-key="' + k + '">' + LABELS[k] + '</button>';
+    }).join('');
+    $('patterns').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-key]');
+      if (!b) return;
+      var d = $('tree').querySelector('details[data-path="' + b.getAttribute('data-key') + '"]');
+      if (!d) return;
+      for (var p = d; p && p.tagName === 'DETAILS'; p = p.parentElement.closest('details')) p.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  function open(file) {
+    document.querySelectorAll('#tree a.on').forEach(function (a) { a.classList.remove('on'); });
+    var link = $('tree').querySelector('a[data-file="' + file + '"]');
+    if (link) {
+      link.classList.add('on');
+      for (var d = link.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    }
+    history.replaceState(null, '', '#' + encodeURIComponent(file));
+    $('path').textContent = file;
+    $('code').textContent = '讀取中…';
+    Site.fetchText(file).then(function (src) {
+      var code = $('code');
+      code.textContent = src;
+      code.removeAttribute('data-highlighted');
+      if (window.hljs) hljs.highlightElement(code);
+    }).catch(function (e) { $('code').textContent = e.message; });
+  }
+</script>
+</body>
+</html>

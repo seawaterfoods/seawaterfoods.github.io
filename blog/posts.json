@@ -1,0 +1,226 @@
+[
+  {
+    "slug": "JUnit5-8",
+    "title": "JUnit5學習(八)-Composed Annotations",
+    "date": "2021-03-04 17:00:19",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "前言 JUnit5也是支持自定義註釋，可以創建自定義組成的註釋命名@Easy然後用來替代@Tag(\"easy\")，甚至可以進一步採取自定義的@EasyTest，可以用來同時替代@Tag(\"easy\")和@Test。"
+  },
+  {
+    "slug": "JUnit5-7",
+    "title": "JUnit5學習(七)-@Tag與@DisplayName",
+    "date": "2021-02-17 15:40:49",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "前言 可以通過@Tag註釋來標記測試類和方法。 這些標籤以後可以用來過濾測試執行。"
+  },
+  {
+    "slug": "JUnit5-6",
+    "title": "JUnit5入門(六)-按環境條件執行",
+    "date": "2021-02-03 13:45:58",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "前言 JUnit5中的允許開發人員根據特定註解用來啟用或禁用測試。 這種情況的最簡單示例就是上一篇的@Disabled。 除了@Disabled之外，JUnit5還支持其他幾個基於註解的條件，這些條件允許開發時以聲明方式啟用或禁用測試。"
+  },
+  {
+    "slug": "JUnit5-5",
+    "title": "JUnit5入門(五)-測試Annotations",
+    "date": "2021-02-01 15:17:13",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "用於各種測試的Annotations JUnit5中除了最基本的@Test可以執行測試操作，還有其他Annotation可以使用，像是@ParameterizedTest(參數化測試)或是@RepeatedTest(重複測試)...等等，在…"
+  },
+  {
+    "slug": "JUnit5-4",
+    "title": "JUnit5入門(四)-假設",
+    "date": "2021-01-25 15:45:02",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "假設(Assumptions) 在開發過程中，有時會臨時取決於某些環境條件，導致可能會使一些測試失敗。 例如，金流SDK功能應可在任何操作系統上使用，但當前只能在Windows上使用。 為了允許開發人員像上面的功能一樣運行測試code，JU…"
+  },
+  {
+    "slug": "JUnit5-2",
+    "title": "JUnit5入門(二)-時序Annotations",
+    "date": "2021-01-19 11:15:53",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "測試順序的Annotations 在JUnit中執行 @Test 時可以配置測試類別執行前、測試方法執行前、測試方法執行後以及測試類別執行後等等，資源事先配置與事後釋放之類用途的方法。"
+  },
+  {
+    "slug": "JUnit5-1",
+    "title": "JUnit5入門(一)-前言",
+    "date": "2021-01-18 10:56:50",
+    "category": "JUnit5",
+    "tags": [
+      "JUnit5",
+      "Java"
+    ],
+    "cover": "img/JUnit/JUnit5.png",
+    "excerpt": "前言 寫測試(Testing)在開發程式中一直是非常重要的一環，測試主要是驗證程式的正確性、完整性、安全性等等許多品質最簡單的方式 ，畢竟總不可能為了測試後端程式邏輯修改後，在前端呈現是否正確而不斷重新編譯後重啟伺服器來驗證； 在Java中…"
+  },
+  {
+    "slug": "LeetCode-36",
+    "title": "36 Valid Sudoku",
+    "date": "2021-01-08 15:45:19",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/36.jpg",
+    "excerpt": "題目 36: Valid Sudoku 確認9 x 9數獨板是否有效，只有有值的網格需要使用以下規則進行驗證： 1. 每行必須包含數字1 9，且不能重複。 2. 每列必須包含數字1 9，且不能重複。 3. 網格的9個3 x 3子框中的每個必…"
+  },
+  {
+    "slug": "AbstractAndInterfaceDifference",
+    "title": "Abstract Class vs Interface",
+    "date": "2021-01-07 14:15:06",
+    "category": "Java",
+    "tags": [
+      "基礎",
+      "Java"
+    ],
+    "cover": "img/interface-vs-abstract-class-java.jpg",
+    "excerpt": "在初學java時常搞混抽象類別(Abstract Class)跟介面(Interface)，在這以簡易表格呈現兩者之間的區別。"
+  },
+  {
+    "slug": "LeetCode-34",
+    "title": "34 Find First and Last Position of Element in Sorted Array",
+    "date": "2021-01-07 11:36:05",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/34.jpg",
+    "excerpt": "題目 34: Find First and Last Position of Element in Sorted Array 給定一個以升序排列的整數nums數組，找到給定目標值的開始和結束位置。 如果在數組中未找到目標，則返回[ 1， 1…"
+  },
+  {
+    "slug": "LeetCode-24",
+    "title": "24 Swap Nodes in Pairs",
+    "date": "2021-01-06 10:41:03",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/24.jpg",
+    "excerpt": "題目 24: Swap Nodes in Pairs 給定一個 linked list，每隔兩個相鄰node交換一次並返回其linked list。"
+  },
+  {
+    "slug": "LeetCode-23",
+    "title": "23 Merge k Sorted Lists",
+    "date": "2021-01-05 16:16:09",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/23.jpg",
+    "excerpt": "題目 23: Merge k Sorted Lists 給一個由k個linked lists組成的數組，每個linked lists以升序排列。 將所有linked lists合併到一個排序的linked lists中後回傳。"
+  },
+  {
+    "slug": "LeetCode-11",
+    "title": "11 Container With Most Water",
+    "date": "2021-01-05 11:15:29",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/11.jpg",
+    "excerpt": "題目 11: Container With Most Water 給定n個非負整數a1, a2, ..., an，其中每個代表坐標(i, ai)上的一個點。 繪製n條垂直線，使線i的兩個端點位於 (i, ai) 和 (i, 0)。 找兩條線…"
+  },
+  {
+    "slug": "LeetCode-2",
+    "title": "2 Add Two Numbers",
+    "date": "2021-01-04 15:14:04",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/2.jpg",
+    "excerpt": "題目 2: Add Two Numbers 此題目為兩個non empty linked lists，它們代表兩個非負整數。 這些數字以相反的順序儲存在兩條linked list中的nodes。 將兩個數字相加後每一位數以相反的順序儲存在新…"
+  },
+  {
+    "slug": "Hexo-MyConfig",
+    "title": "Hexo+GitHub，快速建立靜態Blog並且帶著到處趴趴走。",
+    "date": "2020-12-29 11:56:07",
+    "category": "Hexo",
+    "tags": [
+      "Hexo"
+    ],
+    "cover": "img/hexo-cover.png",
+    "excerpt": "前言 在剛轉職當工程師時一直想建立Blog來記錄學習的點點滴滴，但老實說對於如何設計畫面實在是沒有美感，而且還有維護更新等等問題，所以乾脆去找了許多可以快速建立Blog方法、框架，最後選擇快速又方便的Hexo+GitHub， 但Hexo內建…"
+  },
+  {
+    "slug": "LeetCode-1365",
+    "title": "1365 How Many Numbers Are Smaller Than the Current Number",
+    "date": "2020-12-24 17:03:52",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/1365.jpg",
+    "excerpt": "題目 1365: How Many Numbers Are Smaller Than the Current Number 給定數組nums，在每個nums[i]找出數組中比其小的數字後記錄下來，並且以數組形式return。"
+  },
+  {
+    "slug": "LeetCode-1290",
+    "title": "1290 Convert Binary Number in a Linked List to Integer",
+    "date": "2020-12-24 16:46:03",
+    "category": "LeetCode",
+    "tags": [
+      "LeetCode",
+      "Java"
+    ],
+    "cover": "img/LeetCode/1290.jpg",
+    "excerpt": "題目 1290: Convert Binary Number in a Linked List to Integer 此題目中每個ListNode中只會有0 or 1，這題要求出由01組成的二制進以右至左轉成十制進。"
+  },
+  {
+    "slug": "Java-toString",
+    "title": "Java:toString小技巧",
+    "date": "2020-12-23 16:00:00",
+    "category": "Java",
+    "tags": [
+      "小技巧",
+      "Java"
+    ],
+    "cover": "img/tips.jpg",
+    "excerpt": "在開發Java專案時，時常會有需要查看撈出來的資料是否正確，但因為各種原因無法在class中實作或是需要常常更新toString，這時候就可以使用匿名內部類別（Anonymous inner class）直接重新定義類別的toString，…"
+  },
+  {
+    "slug": "JUnit5-3",
+    "title": "JUnit5-3",
+    "date": "",
+    "category": "",
+    "tags": [],
+    "cover": "",
+    "excerpt": "title: JUnit5入門(三) 斷言 date: 2021 01 21 13:39:50 category: JUnit5 tags: [JUnit5,Java] index img: img/JUnit/JUnit5.png 斷言(…"
+  }
+]
