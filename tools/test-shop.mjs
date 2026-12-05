@@ -21,7 +21,7 @@ const core = join(root, 'projects', 'shop', 'backend', 'core');
 // ---------- 載入核心程式（順序與 index.html 相同） ----------
 function loadCore() {
   const context = vm.createContext({ console });
-  const files = ['crypto.js', 'schema.js', 'seed.js'];
+  const files = ['crypto.js', 'jwt.js', 'schema.js', 'seed.js'];
   const modules = readdirSync(join(core, 'modules')).filter(f => f.endsWith('.js')).sort().map(f => 'modules/' + f);
   for (const f of [...files, ...modules, 'service.js']) {
     vm.runInContext(readFileSync(join(core, f), 'utf8'), context, { filename: f });
@@ -51,12 +51,22 @@ export function createTestService(extraDeps = {}) {
   const ctx = loadCore();
   const sent = { mail: [], telegram: [] };
   const cool = {};
+  const counters = {};
+  const counter = {
+    get: k => (counters[k] && counters[k].until > Date.now() ? counters[k].count : 0),
+    incr: (k, ttl) => {
+      if (!counters[k] || counters[k].until <= Date.now()) counters[k] = { count: 0, until: Date.now() + ttl * 1000 };
+      return ++counters[k].count;
+    },
+    clear: k => { delete counters[k]; }
+  };
   const deps = {
     repo: memoryRepo(),
     randomHex: n => randomBytes(Math.ceil(n / 2)).toString('hex').slice(0, n),
     secret: 'test-secret',
     now: () => new Date(),
     cooldown: (key, sec) => { const now = Date.now(); if (cool[key] > now) return false; cool[key] = now + sec * 1000; return true; },
+    counter,
     mail: m => sent.mail.push(m),
     telegramSend: (chatId, text) => sent.telegram.push({ chatId, text }),
     logError: e => console.error(e),

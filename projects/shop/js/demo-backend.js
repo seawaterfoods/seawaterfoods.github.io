@@ -18,7 +18,7 @@ var DemoBackend = (function () {
 
   var DB_KEY = 'swf_demo_db';
   var SECRET_KEY = 'swf_demo_secret';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2; // 示範資料結構變動時遞增，舊資料會自動重建
 
   function LocalStorageRepo() {
     var db = null;
@@ -65,6 +65,21 @@ var DemoBackend = (function () {
   }
 
   var cooldowns = {};
+  var counters = {};
+
+  /** 計數器（登入失敗次數等），GAS 版使用 CacheService */
+  var counter = {
+    get: function (key) {
+      var c = counters[key];
+      return c && c.until > Date.now() ? c.count : 0;
+    },
+    incr: function (key, ttlSec) {
+      var c = counters[key];
+      if (!c || c.until <= Date.now()) c = counters[key] = { count: 0, until: Date.now() + ttlSec * 1000 };
+      return ++c.count;
+    },
+    clear: function (key) { delete counters[key]; }
+  };
 
   function create() {
     var repo = LocalStorageRepo();
@@ -79,6 +94,7 @@ var DemoBackend = (function () {
         cooldowns[key] = now + seconds * 1000;
         return true;
       },
+      counter: counter,
       logError: function (e) { console.error('[demo backend]', e); }
     });
     if (repo.isEmpty()) service.seed();
