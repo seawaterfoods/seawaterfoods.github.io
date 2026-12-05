@@ -53,14 +53,15 @@ clasp push                           # 會覆蓋該專案現有的程式碼
 | 屬性 | 用途 |
 |---|---|
 | `NVIDIA_API_KEY` | 到 <https://build.nvidia.com/models> 選模型 → Get API Key。沒設定時客服用規則式回覆 |
-| `NVIDIA_MODEL` | 預設 `meta/llama-3.1-8b-instruct`，可換成 build.nvidia.com 上其他支援 chat completions 的模型 |
+| `NVIDIA_MODEL` | 主模型，預設 `nvidia/nemotron-3.5-lightning-30b-a3b`。必須支援工具呼叫（function calling） |
+| `NVIDIA_FALLBACK_MODEL` | 備援模型，預設 `mistralai/mistral-large-4-1t-a52b`，主模型失敗時使用 |
 | `MAIL_ENABLED` | 設為 `true` 才會真的寄信（個人帳號每日約 100 封上限） |
 | `TELEGRAM_BOT_TOKEN` | 向 @BotFather 建立 Bot 取得 |
 | `TELEGRAM_ADMIN_CHAT` | 轉真人時通知誰（你自己的 chat id） |
 
 設定後可以執行：
 
-- `testLlm`：測試 NVIDIA API Key
+- `testLlm`：實打一次 LLM（含工具定義），確認金鑰、模型可用，以及模型會不會呼叫工具。預設模型取自 [linyork/customer-service](https://github.com/linyork/customer-service) 在 2026/11/22 的實測，NVIDIA 的模型目錄會變動，回 404 就換一個模型
 - `setTelegramWebhook`：設定 Telegram Webhook（需要 `TELEGRAM_BOT_TOKEN` 與 `WEB_APP_URL`），並把 Bot username 填到 `config.js` 的 `telegramBot`
 - `showStatus`：檢查目前設定
 

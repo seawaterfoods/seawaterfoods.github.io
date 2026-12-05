@@ -1,150 +1,287 @@
 /**
- * 客服模組：AI 客服 + 真人接手
+ * 客服模組：AI 客服（ReAct 工具迴圈）＋ 真人接手 ＋ AI 追蹤
  *
- * 回覆順序：
- *   1. 指令：/human 轉真人、/ai 轉回 AI
- *   2. 真人模式：只記錄訊息，等管理員回覆
- *   3. 訊息含訂單編號＋手機：直接查資料庫回答（不交給 LLM，避免編造）
- *   4. LLM（GAS：NVIDIA build 免費模型）；失敗或沒有設定時 →
- *   5. 規則式回覆（Demo 模式使用）
+ * 設計參考 linyork/customer-service（ChatBot.gs / Prompt.gs / AiTrace.gs / Conversation.gs）：
+ *   1. 斜線指令（/start /orders /human /ai）直接處理，不花 LLM 額度
+ *   2. 真人模式：只記錄並通知店家，AI 不回
+ *   3. AI 模式：ReAct 迴圈「模型 → 工具 → 模型 …」，最多 5 輪，最後一輪不帶工具逼它收斂成文字
+ *      - 商品不放進 prompt（庫存會變），一律用工具查；FAQ 整份放進 prompt
+ *      - 工具拿到的身分由系統注入，模型無法冒用
+ *   4. 每次 AI 回覆都寫一筆 ai_traces：模型看到什麼、每輪用哪個模型／耗時／token、叫了哪些工具與結果
+ *   5. Live 模式用 NVIDIA LLM；沒有設定或失敗時，改用規則式模型跑同一個迴圈（降級）
  *
- * Java 對照：ChatService + Spring AI ChatClient、WebSocket/SSE 推播、
- *           resilience4j RateLimiter / CircuitBreaker
+ * Java 對照：ChatService + Spring AI ChatClient（.tools(...)）、ChatMemory、Micrometer Observation / Tracing
  */
 var ShopModules = ShopModules || [];
 ShopModules.push(function (ctx) {
   var VISITOR = /^[A-Za-z0-9_-]{8,64}$/;
-  var ORDER_ID = /SW\d{8}[0-9A-F]{4}/i;
-  var PHONE = /09\d{2}-?\d{3}-?\d{3}/;
-  var HUMAN_WORDS = /真人|客服人員|轉人工|找人/;
-  var PER_MINUTE = 10;       // 每位訪客每分鐘訊息數
-  var LLM_PER_DAY = 300;     // 全站每日 LLM 呼叫上限（免費額度保護）
+  var RATE_WINDOW_SEC = 600, RATE_MAX = 20;   // 每位客人 10 分鐘 20 則
+  var LLM_PER_DAY = 300;                      // 全站每日 LLM 回覆上限（免費額度保護）
   var HISTORY_TURNS = 8;
+  var MAX_TURNS = 5;
+  var TURN_RESERVE_MS = 30000;                // GAS 單次執行上限 6 分鐘，剩不到 30 秒就不再開新一輪
+  var MAX_STEPS_CHARS = 45000;                // Sheets 單一儲存格上限 50,000 字
+  var FALLBACK_REPLY = '不好意思，系統忙碌中，請稍後再試一次 🙏 或輸入 /human 轉接真人客服。';
+  var SERVICE_HOURS = '週一至週五 10:00–18:00';
 
   ctx.onSeed(function (data) {
+    data.faq = ShopSeed.faq.map(function (f) { return { id: f.id, question: f.question, answer: f.answer }; });
     // 一段待處理的真人對話，讓管理員登入後台就看得到
     var at = ctx.nowText();
     data.chat_sessions.push({ visitor_id: 'demo-visitor-0001', name: '示範訪客', channel: 'web', mode: 'human', unread: 2, updated_at: at });
     [
       ['user', 'user', '請問活凍草蝦可以指定週六到貨嗎？'],
-      ['system', 'system', '已為您轉接真人客服，客服人員回覆前您可以繼續留言。'],
+      ['system', 'system', '已為您轉接真人客服，客服人員會在服務時間（' + SERVICE_HOURS + '）回覆。'],
       ['user', 'user', '想買來中秋烤肉用，要 3 盒']
     ].forEach(function (m, i) {
-      data.chat_messages.push({ id: 'C-SEED-' + i, visitor_id: 'demo-visitor-0001', role: m[0], source: m[1], content: m[2], created_at: at });
+      data.chat_messages.push({ id: 'C-SEED-' + i, visitor_id: 'demo-visitor-0001', role: m[0], source: m[1], content: m[2], trace_id: '', created_at: at });
     });
   });
 
-  // ---------- 資料存取 ----------
+  // ---------- 對話資料 ----------
   function session(visitorId) { return ctx.find('chat_sessions', 'visitor_id', visitorId); }
-
   function messagesOf(visitorId) {
     return ctx.repo.list('chat_messages').filter(function (m) { return m.visitor_id === visitorId; });
   }
-
-  function addMessage(visitorId, role, source, content) {
-    var m = { id: 'C' + ctx.randomHex(12).toUpperCase(), visitor_id: visitorId, role: role, source: source, content: content, created_at: ctx.nowText() };
+  function addMessage(visitorId, role, source, content, traceId) {
+    var m = { id: 'C' + ctx.randomHex(12).toUpperCase(), visitor_id: visitorId, role: role, source: source,
+      content: content, trace_id: traceId || '', created_at: ctx.nowText() };
     ctx.repo.insert('chat_messages', m);
     return m;
   }
-
   function touch(visitorId, patch) {
     patch.updated_at = ctx.nowText();
     return ctx.repo.update('chat_sessions', 'visitor_id', visitorId, patch);
   }
+  function msgView(m, forAdmin) {
+    var v = { id: m.id, role: m.role, source: m.source, content: m.content, at: m.created_at };
+    if (forAdmin && m.trace_id) v.trace_id = m.trace_id;
+    return v;
+  }
 
-  function msgView(m) { return { id: m.id, role: m.role, source: m.source, content: m.content, at: m.created_at }; }
-
-  function notifyAgent(text) {
+  // ---------- 通知店家 ----------
+  function notifyAgent(text, visitorId) {
     var chatId = ctx.config.telegramAdminChat;
-    if (chatId && ctx.deps.telegramSend) {
-      try { ctx.deps.telegramSend(chatId, text); } catch (e) { if (ctx.deps.logError) ctx.deps.logError(e); }
-    }
+    if (!chatId || !ctx.deps.telegramSend) return;
+    if (visitorId === 'tg_' + chatId) return;          // 店家自己在測試：不要把自己的話再通知自己
+    try { ctx.deps.telegramSend(chatId, '【店家通知】' + text); }
+    catch (e) { if (ctx.deps.logError) ctx.deps.logError(e); }
   }
 
-  // ---------- 回覆來源 3：訂單查詢 ----------
-  function orderAnswer(text) {
-    var id = ORDER_ID.exec(text);
-    if (!id) return null;
-    var phone = PHONE.exec(text);
-    if (!phone) return '查詢訂單需要訂單編號和下單手機，請把手機號碼一起傳給我，例如：「' + id[0].toUpperCase() + ' 0912345678」。';
-    try {
-      var o = ctx.orderView(ctx.loadOwnedOrder(id[0], null, phone[0].replace(/-/g, '')));
-      var tips = {
-        '待付款': o.payment === '轉帳' ? '請於 3 天內完成轉帳。' : '可以到「查訂單」完成信用卡付款。',
-        '已付款': '我們會在 1～2 個工作天內出貨。',
-        '已出貨': '冷凍宅配通常 1～2 天送達，請留意收件。',
-        '已完成': '感謝您的購買！',
-        '已取消': '如有疑問可以輸入 /human 聯繫客服人員。'
-      };
-      return '訂單 ' + o.order_id + ' 目前狀態是「' + o.status + '」，金額 NT$' + o.total + '。' + (tips[o.status] || '');
-    } catch (e) {
-      return '查不到這筆訂單，請確認訂單編號與下單手機是否正確。';
-    }
-  }
+  /** 轉真人（/human 指令與 request_human 工具共用） */
+  ctx.chatHandoff = function (visitorId, reason) {
+    var s = session(visitorId);
+    if (!s) return;
+    touch(visitorId, { mode: 'human', unread: Number(s.unread || 0) + 1 });
+    ctx.publish('chat:handoff', { visitorId: visitorId, name: s.name, reason: reason });
+    notifyAgent('🙋 客人要求真人客服\n客人：' + s.name + '\n原因：' + reason, visitorId);
+  };
 
-  // ---------- 回覆來源 4：LLM ----------
-  function storeFacts() {
-    var products = ctx.repo.list('products').filter(function (p) { return ctx.bool(p.active); }).map(function (p) {
-      return '- ' + p.name + '（' + p.unit + '，產地' + p.origin + '）NT$' + p.price + '，' + (Number(p.stock) > 0 ? '庫存 ' + p.stock : '缺貨中');
-    }).join('\n');
+  // ---------- Prompt ----------
+  ctx.chatSystemPrompt = function (channel) {
+    var faq = ctx.repo.list('faq').map(function (f) { return 'Q：' + f.question + '\nA：' + f.answer; });
     return [
-      '你是「' + ctx.config.storeName + '」的線上客服，這是一個技術示範用的海鮮電商網站，訂單不會真的出貨。',
-      '請用繁體中文、口語、簡短（3 句以內）回答。只根據下面的資料回答；資料沒有的事情（例如指定到貨日、優惠、退換貨個案），請說明需要真人確認，並提示可以輸入 /human 轉接真人客服。',
-      '不要編造商品、價格或訂單狀態。查詢訂單請顧客提供訂單編號與下單手機。',
+      '你是「' + ctx.config.storeName + '」的線上 AI 客服「小海」。今天是 ' + ctx.nowText().slice(0, 10) + '。',
+      '這是技術示範用的海鮮電商網站，訂單不會實際出貨或收款。',
       '',
-      '【運費】冷凍宅配 NT$' + ctx.config.shippingFee + '，滿 NT$' + ctx.config.freeShipping + ' 免運。',
-      '【付款】信用卡（線上付款）、銀行轉帳（3 天內）。',
-      '【配送】付款後 1～2 個工作天出貨，冷凍宅配 1～2 天送達。',
-      '【保存】收到後請立即冷凍，退冰後不建議再冷凍；生鮮商品如有損壞請於到貨 24 小時內拍照聯繫客服。',
-      '【商品】',
-      products
+      '[任務]',
+      '協助客人：找商品與推薦、查價格與庫存、下單、查詢與取消訂單、回答購物問題；處理不了的轉真人客服。',
+      '',
+      '[規則]',
+      '1. 一律使用繁體中文，語氣親切、精簡，每次回覆盡量不超過 150 字。',
+      '2. 商品的價格、庫存、規格只能來自工具結果，不可自己編造。不在商品清單上的就說沒有。',
+      '3. 訂單狀態只能來自工具結果。工具回 ok=false 時照實告訴客人原因，不可假裝成功。',
+      '4. 下單流程：確認商品與數量 → 收集收件人姓名、手機、地址、付款方式（信用卡／轉帳）→',
+      '   列出完整摘要（品名、數量、小計、運費、總額、收件資料、付款方式）請客人確認 →',
+      '   客人明確說「確認／好／OK」後才呼叫 create_order。商品編號只能取自本輪的工具結果。',
+      '5. 運費：滿 NT$' + ctx.config.freeShipping + ' 免運，未滿 NT$' + ctx.config.shippingFee + '。',
+      '6. 客人要求真人、情緒不滿、退換貨爭議、指定到貨日，或問題超出範圍時，呼叫 request_human。',
+      '7. 只回答與本店購物相關的問題；其他話題禮貌帶回本店服務。',
+      '8. 取消訂單一定要客人明確同意。',
+      '9. 不要使用 Markdown 語法（不要 **、#、表格），用純文字與換行排版。',
+      channel === 'telegram'
+        ? '10. 客人正在 Telegram 上，可以直接在對話中幫他下單。'
+        : '10. 客人正在網站的對話框裡，也可以引導他直接把商品加入購物車結帳。',
+      '',
+      '[常見問題]',
+      faq.length ? faq.join('\n') : '（無）'
     ].join('\n');
-  }
+  };
 
-  function llmAnswer(visitorId) {
-    if (!ctx.deps.llm) return null;
-    if (ctx.deps.counter && ctx.deps.counter.incr('llm:day', 86400) > LLM_PER_DAY) return null;
-    var history = messagesOf(visitorId)
+  /** 給模型的歷史：user / ai / agent，真人客服以 assistant 身分出現並加註 */
+  function historyForLLM(visitorId) {
+    return messagesOf(visitorId)
       .filter(function (m) { return m.role === 'user' || m.role === 'ai' || m.role === 'agent'; })
       .slice(-HISTORY_TURNS)
-      .map(function (m) { return { role: m.role === 'user' ? 'user' : 'assistant', content: m.content }; });
-    try {
-      var text = ctx.deps.llm([{ role: 'system', content: storeFacts() }].concat(history));
-      text = String(text || '').trim();
-      return text ? text.slice(0, 800) : null;
-    } catch (e) {
-      if (ctx.deps.logError) ctx.deps.logError(e, { where: 'llm' });
-      return null;    // 降級為規則式回覆
-    }
+      .map(function (m) {
+        return { role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'agent' ? '（真人客服）' + m.content : m.content };
+      });
   }
 
-  // ---------- 回覆來源 5：規則式 ----------
-  function ruleAnswer(text) {
-    var products = ctx.repo.list('products').filter(function (p) { return ctx.bool(p.active); });
-    var hit = products.filter(function (p) { return text.indexOf(p.name.replace(/（.*）/, '')) >= 0; })[0];
-    if (!hit) {
-      hit = products.filter(function (p) {
-        var key = p.name.replace(/（.*）/, '').slice(-2);   // 「草蝦」「干貝」「透抽」
-        return key.length === 2 && text.indexOf(key) >= 0;
-      })[0];
+  // ---------- AI 追蹤 ----------
+  function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…（截斷）' : s; }
+
+  function startTrace(tctx, text) {
+    return { trace_id: 'T' + ctx.randomHex(12).toUpperCase(), visitor_id: tctx.visitorId, channel: tctx.channel,
+      user_text: text, started: Date.now(), steps: [], llmCalls: 0, tokensIn: 0, tokensOut: 0, tools: [], models: [] };
+  }
+
+  function traceLlm(trace, turn, withTools, attempts, res, ms) {
+    trace.llmCalls++;
+    var step = { type: 'llm', turn: turn, with_tools: withTools, ms: ms, attempts: attempts };
+    if (res) {
+      var u = res.usage || {};
+      trace.tokensIn += Number(u.prompt_tokens || 0);
+      trace.tokensOut += Number(u.completion_tokens || 0);
+      if (trace.models.indexOf(res.model) < 0) trace.models.push(res.model);
+      step.model = res.model;
+      step.usage = res.usage || null;
+      step.content = clip(res.message.content || '', 2000);
+      step.tool_calls = (res.message.tool_calls || []).map(function (c) {
+        return { name: c.function && c.function.name, args: clip(c.function && c.function.arguments, 1000) };
+      });
+    } else {
+      step.failed = true;
     }
-    if (hit) {
-      return hit.emoji + ' ' + hit.name + '：' + hit.unit + '，NT$' + hit.price + '，產地' + hit.origin + '，' +
-        (Number(hit.stock) > 0 ? '目前庫存 ' + hit.stock + ' 件。' : '目前缺貨中。') + (hit.description ? '\n' + hit.description : '');
+    trace.steps.push(step);
+  }
+
+  function finishTrace(trace, reply, status) {
+    trace.steps.push({ type: 'output', status: status, reply: clip(reply, 3000) });
+    var steps = JSON.stringify(trace.steps);
+    if (steps.length > MAX_STEPS_CHARS) {
+      steps = JSON.stringify(trace.steps.map(function (s) {
+        var c = JSON.parse(JSON.stringify(s));
+        if (c.result) c.result = clip(c.result, 400);
+        if (c.history) c.history = c.history.map(function (m) { return { role: m.role, content: clip(m.content, 80) }; });
+        return c;
+      })).slice(0, MAX_STEPS_CHARS);
     }
-    var rules = [
-      [/運費|免運|宅配費/, '冷凍宅配運費 NT$' + ctx.config.shippingFee + '，訂單滿 NT$' + ctx.config.freeShipping + ' 免運。'],
-      [/付款|刷卡|信用卡|轉帳|匯款/, '可以用信用卡線上付款，或銀行轉帳（請於 3 天內完成）。這是示範網站，信用卡請用測試卡號 4242 4242 4242 4242。'],
-      [/出貨|到貨|配送|幾天|多久/, '付款後 1～2 個工作天出貨，冷凍宅配 1～2 天送達。需要指定到貨日請輸入 /human 由客服人員確認。'],
-      [/退貨|退款|退換|壞掉|破損|不新鮮/, '生鮮商品如有損壞，請在到貨 24 小時內拍照，輸入 /human 聯繫客服人員處理。'],
-      [/保存|冷凍|解凍|退冰/, '收到後請立即放冷凍庫。解凍建議前一晚移到冷藏室慢慢退冰，退冰後不建議再冷凍。'],
-      [/推薦|熱銷|好吃|送禮|烤肉/, '推薦：' + products.slice().sort(function (a, b) { return Number(b.price) - Number(a.price); }).slice(0, 3)
-        .map(function (p) { return p.emoji + p.name + ' NT$' + p.price; }).join('、') + '。也可以直接問我某項商品。'],
-      [/訂單|查詢/, '請告訴我訂單編號和下單手機，例如「SW20260101ABCD 0912345678」，或使用右上角「🔎 查訂單」。'],
-      [/你好|哈囉|嗨|hi|hello/i, '您好！我可以回答運費、付款、配送、保存方式、商品價格與庫存，也可以幫您查訂單。']
-    ];
-    for (var i = 0; i < rules.length; i++) if (rules[i][0].test(text)) return rules[i][1];
-    return '這個問題我不太確定。您可以問我運費、付款、配送、保存方式或某項商品，或輸入 /human 轉接真人客服。';
+    try {   // 追蹤紀錄不能影響客服：寫入失敗只記錄錯誤
+      ctx.repo.insert('ai_traces', {
+        trace_id: trace.trace_id, visitor_id: trace.visitor_id, channel: trace.channel,
+        user_text: clip(trace.user_text, 1000), reply: clip(reply, 3000), status: status,
+        llm_calls: trace.llmCalls, tools_used: trace.tools.join(','), total_ms: Date.now() - trace.started,
+        tokens_in: trace.tokensIn, tokens_out: trace.tokensOut, model: trace.models.join(','),
+        steps: steps, created_at: ctx.nowText()
+      });
+    } catch (e) { if (ctx.deps.logError) ctx.deps.logError(e, { where: 'ai_traces' }); }
+    return trace.trace_id;
+  }
+
+  // ---------- ReAct 迴圈 ----------
+  var llmModel = {
+    name: 'llm',
+    chat: function (messages, opt) { return ctx.deps.llm(messages, opt); }
+  };
+
+  /** 統一模型回應格式：允許 deps.llm 直接回字串 */
+  function normalize(res, model) {
+    if (res === null || res === undefined) return null;
+    if (typeof res === 'string') res = { message: { content: res } };
+    if (!res.message) return null;
+    res.model = res.model || model.name;
+    return res;
+  }
+
+  function cleanText(s) {
+    return String(s || '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/^#{1,6}\s*/gm, '')
+      .trim();
+  }
+
+  function runReAct(model, messages, tctx, trace) {
+    var defs = ctx.chatTools.definitions();
+    for (var turn = 1; turn <= MAX_TURNS; turn++) {
+      if (ctx.deps.timeLeftMs && ctx.deps.timeLeftMs() < TURN_RESERVE_MS) {
+        trace.steps.push({ type: 'note', text: '執行時間預算不足，第 ' + turn + ' 輪前停止' });
+        return null;
+      }
+      var isLast = turn === MAX_TURNS;
+      var attempts = [];
+      var t0 = Date.now();
+      var res;
+      try {
+        res = normalize(model.chat(messages, { tools: isLast ? null : defs, trace: attempts }), model);
+      } catch (e) {
+        attempts.push({ ok: false, reason: String(e && e.message || e).slice(0, 200) });
+        res = null;
+      }
+      traceLlm(trace, turn, !isLast, attempts, res, Date.now() - t0);
+      if (!res) return null;
+
+      var calls = res.message.tool_calls || [];
+      if (!calls.length) {
+        var out = cleanText(res.message.content);
+        return out || null;
+      }
+      messages.push({ role: 'assistant', content: res.message.content || null, tool_calls: calls });
+      calls.forEach(function (c) {
+        var name = c.function && c.function.name;
+        var args = {};
+        try { args = JSON.parse((c.function && c.function.arguments) || '{}') || {}; } catch (e) { args = {}; }
+        var t1 = Date.now();
+        var result = ctx.chatTools.execute(name, args, tctx);
+        trace.tools.push(name);
+        trace.steps.push({ type: 'tool', name: name, args: args, ok: !!result.ok, ms: Date.now() - t1, result: clip(JSON.stringify(result), 3000) });
+        messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) });
+      });
+    }
+    return null;
+  }
+
+  /** 產生 AI 回覆並留下追蹤紀錄 */
+  function aiReply(visitorId, text, tctx) {
+    var trace = startTrace(tctx, text);
+    var history = historyForLLM(visitorId);
+    var last = history[history.length - 1];
+    if (last && last.role === 'user' && last.content === text) history.pop();   // 這則已寫入，不要重複
+    var system = ctx.chatSystemPrompt(tctx.channel);
+    var base = [{ role: 'system', content: system }].concat(history).concat([{ role: 'user', content: text }]);
+    trace.steps.push({ type: 'input', system_prompt_chars: system.length,
+      history: history.map(function (m) { return { role: m.role, content: clip(m.content, 300) }; }),
+      tools: ctx.chatTools.definitions().map(function (t) { return t.function.name; }) });
+
+    var useLlm = !!ctx.deps.llm;
+    if (useLlm && ctx.deps.counter && ctx.deps.counter.incr('llm:day', 86400) > LLM_PER_DAY) {
+      useLlm = false;
+      trace.steps.push({ type: 'note', text: '已達今日 LLM 上限，改用規則式模型' });
+    }
+
+    var source = useLlm ? 'llm' : 'rules', status = 'ok';
+    var out = runReAct(useLlm ? llmModel : ctx.ruleModel, base.slice(), tctx, trace);
+    if (!out && useLlm) {
+      trace.steps.push({ type: 'note', text: 'LLM 沒有產生回覆，降級為規則式模型' });
+      source = 'rules'; status = 'degraded';
+      out = runReAct(ctx.ruleModel, base.slice(), tctx, trace);
+    }
+    if (!out) { out = FALLBACK_REPLY; status = 'fallback'; }
+    return { text: out, source: source, traceId: finishTrace(trace, out, status) };
+  }
+
+  // ---------- 指令 ----------
+  function command(visitorId, text, tctx) {
+    var cmd = text.trim().split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
+    switch (cmd) {
+      case '/start':
+        return '您好，歡迎光臨' + ctx.config.storeName + ' 🦐\n我是 AI 客服小海，可以幫您：\n・找商品、推薦、查價格庫存\n・' +
+          (tctx.channel === 'telegram' ? '直接在這裡下單\n・' : '') + '查詢或取消訂單\n\n直接打字問我就可以囉！需要真人請輸入 /human';
+      case '/orders': {
+        var r = ctx.chatTools.execute('list_my_orders', {}, tctx);
+        return r.count ? r.orders.map(function (o) { return o.order_id + '：' + o.status + '，NT$' + o.total; }).join('\n')
+          : '這個對話還沒有訂單。若是在網站下的單，請提供訂單編號與手機，我幫您查。';
+      }
+      case '/human':
+        ctx.chatHandoff(visitorId, '客人輸入 /human');
+        return '已為您轉接真人客服 🙋 客服人員會在服務時間（' + SERVICE_HOURS + '）盡快回覆，期間可以繼續留言。\n想改回 AI 客服請輸入 /ai';
+      case '/ai':
+        touch(visitorId, { mode: 'ai' });
+        return '已切換回 AI 客服小海，有什麼可以幫您的嗎？';
+      default:
+        return null;
+    }
   }
 
   // ---------- API ----------
@@ -158,45 +295,36 @@ ShopModules.push(function (ctx) {
   ctx.route('chat', 'public', function (req, user, meta) {
     var visitorId = checkVisitor(req.visitorId, meta);
     var text = ctx.text(req.message, '訊息', { max: 500 });
-
     var dc = ctx.deps.counter;
-    if (dc && dc.incr('chat:' + visitorId, 60) > PER_MINUTE) throw ctx.error('TOO_MANY_REQUESTS', '訊息太頻繁，請稍後再試');
+    if (dc && dc.incr('chat:' + visitorId, RATE_WINDOW_SEC) > RATE_MAX) throw ctx.error('TOO_MANY_REQUESTS', '訊息有點多，請稍等幾分鐘再試 🙏');
 
+    var name = user ? user.name : String(req.name || '訪客').slice(0, 20);
     var s = session(visitorId);
     if (!s) {
-      s = { visitor_id: visitorId, name: user ? user.name : String(req.name || '訪客').slice(0, 20), channel: meta.channel || 'web', mode: 'ai', unread: 0, updated_at: ctx.nowText() };
+      s = { visitor_id: visitorId, name: name, channel: meta.channel || 'web', mode: 'ai', unread: 0, updated_at: ctx.nowText() };
       ctx.repo.insert('chat_sessions', s);
+    } else if (name !== '訪客' && name !== s.name) {
+      touch(visitorId, { name: name });
     }
+    var tctx = { visitorId: visitorId, user: user, channel: s.channel, displayName: name };
 
     var out = [addMessage(visitorId, 'user', 'user', text)];
-    var cmd = text.trim().toLowerCase();
-
-    if (cmd === '/ai') {
-      touch(visitorId, { mode: 'ai' });
-      out.push(addMessage(visitorId, 'system', 'system', '已切換回 AI 客服。'));
-      return { mode: 'ai', messages: out.map(msgView) };
-    }
-
-    if (cmd === '/human' || (s.mode === 'ai' && HUMAN_WORDS.test(text))) {
-      touch(visitorId, { mode: 'human', unread: Number(s.unread || 0) + 1 });
-      out.push(addMessage(visitorId, 'system', 'system', '已為您轉接真人客服，客服人員回覆前您可以繼續留言。輸入 /ai 可以切換回 AI 客服。'));
-      ctx.publish('chat:handoff', { visitorId: visitorId, name: s.name, text: text });
-      notifyAgent('🙋 ' + s.name + ' 要求真人客服：' + text);
-      return { mode: 'human', messages: out.map(msgView) };
+    var cmdReply = command(visitorId, text, tctx);
+    if (cmdReply !== null) {
+      out.push(addMessage(visitorId, 'system', 'system', cmdReply));
+      return { mode: session(visitorId).mode, messages: out.map(function (m) { return msgView(m); }) };
     }
 
     if (s.mode === 'human') {
       touch(visitorId, { unread: Number(s.unread || 0) + 1 });
-      notifyAgent('💬 ' + s.name + '：' + text);
-      return { mode: 'human', messages: out.map(msgView) };
+      notifyAgent('💬 ' + s.name + '：' + text, visitorId);
+      return { mode: 'human', messages: out.map(function (m) { return msgView(m); }) };
     }
 
-    var source = 'order', answer = orderAnswer(text);
-    if (!answer) { source = 'llm'; answer = llmAnswer(visitorId); }
-    if (!answer) { source = 'rules'; answer = ruleAnswer(text); }
-    out.push(addMessage(visitorId, 'ai', source, answer));
+    var r = aiReply(visitorId, text, tctx);
+    out.push(addMessage(visitorId, 'ai', r.source, r.text, r.traceId));
     touch(visitorId, {});
-    return { mode: 'ai', messages: out.map(msgView) };
+    return { mode: session(visitorId).mode, messages: out.map(function (m) { return msgView(m); }) };
   });
 
   /** 輪詢新訊息。訪客代碼是瀏覽器產生的隨機值，等同這段對話的通行碼 */
@@ -209,10 +337,10 @@ ShopModules.push(function (ctx) {
       all.forEach(function (m, i) { if (m.id === req.after) idx = i; });
       all = all.slice(idx + 1);
     }
-    return { mode: s ? s.mode : 'ai', messages: all.slice(-50).map(msgView) };
+    return { mode: s ? s.mode : 'ai', messages: all.slice(-50).map(function (m) { return msgView(m); }) };
   });
 
-  // ---------- 後台 ----------
+  // ---------- 後台：對話 ----------
   ctx.route('adminChatSessions', 'admin', function () {
     var msgs = ctx.repo.list('chat_messages');
     var sessions = ctx.repo.list('chat_sessions')
@@ -220,7 +348,7 @@ ShopModules.push(function (ctx) {
       .slice(0, 50)
       .map(function (s) {
         var last = null;
-        msgs.forEach(function (m) { if (m.visitor_id === s.visitor_id) last = m; });
+        msgs.forEach(function (m) { if (m.visitor_id === s.visitor_id && m.role !== 'system') last = m; });
         return { visitorId: s.visitor_id, name: s.name, channel: s.channel, mode: s.mode, unread: Number(s.unread || 0),
           updated_at: s.updated_at, last: last ? last.content.slice(0, 40) : '' };
       });
@@ -232,8 +360,16 @@ ShopModules.push(function (ctx) {
     var s = session(visitorId);
     if (!s) throw ctx.error('NOT_FOUND', '查無此對話');
     if (Number(s.unread)) touch(visitorId, { unread: 0 });
-    return { session: { visitorId: s.visitor_id, name: s.name, channel: s.channel, mode: s.mode }, messages: messagesOf(visitorId).slice(-100).map(msgView) };
+    return { session: { visitorId: s.visitor_id, name: s.name, channel: s.channel, mode: s.mode },
+      messages: messagesOf(visitorId).slice(-100).map(function (m) { return msgView(m, true); }) };
   });
+
+  function sendToChannel(s, text) {
+    if (s.channel === 'telegram' && ctx.deps.telegramSend) {
+      try { ctx.deps.telegramSend(s.visitor_id.replace(/^tg_/, ''), text); }
+      catch (e) { if (ctx.deps.logError) ctx.deps.logError(e); }
+    }
+  }
 
   ctx.route('adminChatReply', 'admin', function (req, user) {
     var visitorId = ctx.text(req.visitorId, '訪客代碼', { pattern: VISITOR });
@@ -242,22 +378,48 @@ ShopModules.push(function (ctx) {
     if (!s) throw ctx.error('NOT_FOUND', '查無此對話');
     touch(visitorId, { mode: 'human', unread: 0 });       // 管理員回覆 = 接手對話
     var m = addMessage(visitorId, 'agent', user.name, text);
-    if (s.channel === 'telegram' && ctx.deps.telegramSend) {
-      try { ctx.deps.telegramSend(visitorId.replace(/^tg_/, ''), '👩‍💼 客服：' + text); }
-      catch (e) { if (ctx.deps.logError) ctx.deps.logError(e); }
-    }
-    return { message: msgView(m) };
+    sendToChannel(s, '👩‍💼 客服：' + text);
+    return { message: msgView(m, true) };
   });
 
   ctx.route('adminChatRelease', 'admin', function (req) {
     var visitorId = ctx.text(req.visitorId, '訪客代碼', { pattern: VISITOR });
-    if (!session(visitorId)) throw ctx.error('NOT_FOUND', '查無此對話');
+    var s = session(visitorId);
+    if (!s) throw ctx.error('NOT_FOUND', '查無此對話');
     touch(visitorId, { mode: 'ai', unread: 0 });
     var m = addMessage(visitorId, 'system', 'system', '客服人員已結束對話，接下來由 AI 客服為您服務。');
-    var s = session(visitorId);
-    if (s.channel === 'telegram' && ctx.deps.telegramSend) {
-      try { ctx.deps.telegramSend(visitorId.replace(/^tg_/, ''), m.content); } catch (e) { /* 忽略 */ }
-    }
-    return { message: msgView(m) };
+    sendToChannel(s, m.content);
+    return { message: msgView(m, true) };
+  });
+
+  // ---------- 後台：AI 追蹤 ----------
+  function traceSummary(r) {
+    return { trace_id: r.trace_id, visitor_id: r.visitor_id, channel: r.channel, user_text: r.user_text, reply: r.reply,
+      status: r.status, llm_calls: Number(r.llm_calls) || 0, tools_used: String(r.tools_used || '').split(',').filter(Boolean),
+      total_ms: Number(r.total_ms) || 0, tokens_in: Number(r.tokens_in) || 0, tokens_out: Number(r.tokens_out) || 0,
+      model: r.model, created_at: r.created_at };
+  }
+
+  ctx.route('adminTraces', 'admin', function (req) {
+    var rows = ctx.repo.list('ai_traces');
+    if (req.visitorId) rows = rows.filter(function (r) { return r.visitor_id === req.visitorId; });
+    return { traces: rows.slice(-60).reverse().map(traceSummary) };
+  });
+
+  ctx.route('adminTrace', 'admin', function (req) {
+    var r = ctx.find('ai_traces', 'trace_id', ctx.text(req.trace_id, '追蹤編號', { max: 40 }));
+    if (!r) throw ctx.error('NOT_FOUND', '查無此追蹤紀錄');
+    var out = traceSummary(r);
+    try { out.steps = JSON.parse(r.steps); } catch (e) { out.steps = []; }
+    return { trace: out };
+  });
+
+  ctx.route('adminAiConfig', 'admin', function () {
+    return {
+      model: ctx.deps.llm ? (ctx.deps.llmModels ? ctx.deps.llmModels() : 'LLM') : ctx.ruleModel.name + '（Demo / 未設定 API Key）',
+      systemPrompt: ctx.chatSystemPrompt('web'),
+      tools: ctx.chatTools.definitions(),
+      limits: { maxTurns: MAX_TURNS, historyTurns: HISTORY_TURNS, ratePer10Min: RATE_MAX, llmPerDay: LLM_PER_DAY }
+    };
   });
 });

@@ -63,6 +63,16 @@ function createShopService(deps) {
       routes[action] = { access: access, handler: handler };
     },
     onSeed: function (fn) { seeders.push(fn); },
+
+    /**
+     * 模組內部呼叫另一個 action（例如 AI 客服的工具呼叫下單）。
+     * 不經過路由的權限檢查：呼叫端（工具層）必須自己確認身分與權限。
+     */
+    call: function (action, req, user, meta) {
+      var route = routes[action];
+      if (!route) throw new Error('未知的 action：' + action);
+      return route.handler(req || {}, user || null, meta || {});
+    },
     setAuthenticator: function (fn) { authenticator = fn; },
 
     /**

@@ -78,7 +78,7 @@
     renderMode();
     bind();
     renderGuideBar();
-    [Catalog, Cart, window.Auth, window.Checkout, window.Orders, window.Payment, window.Admin, window.Chat, window.Footer].forEach(function (m) {
+    [Catalog, Cart, window.Auth, window.Checkout, window.Orders, window.Payment, window.Admin, window.Chat, window.Trace, window.Footer].forEach(function (m) {
       if (m && m.init) m.init();
     });
     Catalog.load();

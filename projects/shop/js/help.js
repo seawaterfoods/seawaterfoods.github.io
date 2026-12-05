@@ -31,6 +31,7 @@ var Help = (function () {
     { id: 'password', group: '會員與權限', title: '密碼雜湊與登入防護', hint: '故意輸錯密碼 5 次試試' },
     { id: 'rbac', group: '會員與權限', title: '角色權限（RBAC）', hint: '用示範會員呼叫後台 API 會被拒絕' },
     { id: 'ai-chat', group: '客服', title: 'AI 客服（LLM）', hint: '右下角 💬 客服，問「運費怎麼算？」' },
+    { id: 'ai-trace', group: '客服', title: 'AI 追蹤：可查驗的推理過程', hint: '後台 → 🔍 AI 追蹤' },
     { id: 'human-handoff', group: '客服', title: '真人接手', hint: '客服輸入 /human，再到後台 💬 客服回覆' },
     { id: 'telegram', group: '客服', title: 'Telegram Bot', hint: '頁尾 Telegram 區塊（Live 模式）' },
     { id: 'admin', group: '管理後台', title: '後台：訂單流轉與商品管理', hint: '一鍵登入管理員 → 🧰 後台' },

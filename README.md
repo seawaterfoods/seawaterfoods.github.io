@@ -82,7 +82,7 @@ push 之後 GitHub Actions 會自動重新產生 `posts.json`。本機預覽時�
 | 架構、跨網域呼叫 GAS、Demo 模式 | `explain/architecture.md`、`transport.md`、`demo-mode.md` |
 | 商品、購物車、下單防超賣與冪等、訂單狀態機、模擬金流、查訂單 | `products.md`、`cart.md`、`checkout.md`、`order-state.md`、`payment.md`、`order-lookup.md` |
 | JWT、密碼雜湊與登入防護、RBAC | `jwt.md`、`password.md`、`rbac.md` |
-| AI 客服、真人接手、Telegram Bot | `ai-chat.md`、`human-handoff.md`、`telegram.md` |
+| AI 客服（ReAct 工具迴圈）、AI 追蹤、真人接手、Telegram Bot | `ai-chat.md`、`ai-trace.md`、`human-handoff.md`、`telegram.md` |
 | 後台、Email outbox、重置示範資料 | `admin.md`、`email.md`、`reset.md` |
 
 ### 兩種模式
@@ -96,10 +96,12 @@ push 之後 GitHub Actions 會自動重新產生 `posts.json`。本機預覽時�
 2. 加入購物車 → 結帳（選信用卡）→ 結果頁展開「再送一次」示範冪等
 3. 用測試卡號 `4000 0000 0000 0002` 付款失敗，再用 `4242 4242 4242 4242` 付款成功
 4. 右上角「登入」→「👤 示範會員」一鍵登入，再點名字看 JWT 內容
-5. 右下角客服：問運費、問商品、輸入 `/human`
+5. 右下角客服：問「干貝還有貨嗎」、輸入 `/human`；到後台「💬 客服」點 AI 訊息的「🔍 追蹤」看工具呼叫過程
 6. 改用「管理員」登入 → 後台：推進訂單狀態、看寄信紀錄、回覆客服、系統頁「併發下單測試」
 7. 右上角「🛠 API」看每一次請求與回應
 8. 結束前到後台「系統」重置示範資料
+
+AI 客服的設計（ReAct 工具迴圈、身分注入、模型重試與備援、AI 追蹤）參考 [linyork/customer-service](https://github.com/linyork/customer-service)。
 
 ### 測試
 

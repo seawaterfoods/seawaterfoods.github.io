@@ -121,7 +121,7 @@ ShopModules.push(function (ctx) {
     });
   }
 
-  ctx.route('createOrder', 'public', function (req, user) {
+  ctx.route('createOrder', 'public', function (req, user, meta) {
     var requestId = ctx.text(req.requestId, 'requestId', { max: 64, pattern: /^[\w-]+$/ });
     var lines = parseItems(req.items);
     var customer = {
@@ -166,7 +166,8 @@ ShopModules.push(function (ctx) {
         email: customer.email, address: customer.address, payment: payment, note: customer.note, status: S.PENDING,
         subtotal: subtotal, shipping: shipping, total: subtotal + shipping, request_id: requestId,
         history: JSON.stringify([{ status: S.PENDING, at: now, by: user ? user.name : '訪客', note: '訂單成立' }]),
-        created_at: now, updated_at: now
+        created_at: now, updated_at: now,
+        chat_session: (meta && meta.chatSession) || ''    // AI 客服代下單時由系統注入，前端無法指定
       };
       items.forEach(function (it) { ctx.repo.insert('order_items', it); });
       ctx.repo.insert('orders', order);   // 最後寫入主檔：若中途失敗，不會出現沒有明細的訂單

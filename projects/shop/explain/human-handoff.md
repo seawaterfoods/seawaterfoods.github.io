@@ -1,6 +1,6 @@
 # 真人接手
 
-AI 回答不了的問題（指定到貨日、退換貨個案）要能轉給真人。訪客輸入 `/human` 或提到「真人」就會轉接；管理員在後台「💬 客服」看到未讀數、回覆訊息，處理完按「交回 AI」。
+AI 回答不了的問題（指定到貨日、退換貨個案）要能轉給真人。訪客輸入 `/human`，或 AI 判斷需要真人（客訴、退換貨、指定到貨日）時呼叫 `request_human` 工具，就會轉接；管理員在後台「💬 客服」看到未讀數、回覆訊息，處理完按「交回 AI」。
 
 示範資料裡已經有一段等待真人回覆的對話，用管理員登入後台就能看到。
 
@@ -9,7 +9,8 @@ AI 回答不了的問題（指定到貨日、退換貨個案）要能轉給真�
 ```mermaid
 stateDiagram-v2
   [*] --> AI: 第一則訊息
-  AI --> 真人: 訪客 /human 或提到「真人」
+  AI --> 真人: 訪客 /human
+  AI --> 真人: AI 呼叫 request_human 工具
   AI --> 真人: 管理員直接回覆（接手）
   真人 --> AI: 訪客 /ai
   真人 --> AI: 管理員按「交回 AI」
@@ -44,17 +45,28 @@ sequenceDiagram
 模式存在 `chat_sessions.mode`，每則訊息有 `role`：`user`、`ai`、`agent`（客服人員）、`system`。
 
 ```js
-// backend/core/modules/chat.js
-if (cmd === '/human' || (s.mode === 'ai' && HUMAN_WORDS.test(text))) {
+// backend/core/modules/chat.js：/human 指令與 request_human 工具共用
+ctx.chatHandoff = function (visitorId, reason) {
   touch(visitorId, { mode: 'human', unread: Number(s.unread || 0) + 1 });
-  ctx.publish('chat:handoff', { visitorId: visitorId, name: s.name });
-  notifyAgent('🙋 ' + s.name + ' 要求真人客服');          // Telegram 通知值班人員
-  return { mode: 'human', messages: [...] };
-}
-if (s.mode === 'human') {                                   // 真人模式：只記錄
+  ctx.publish('chat:handoff', { visitorId: visitorId, name: s.name, reason: reason });
+  notifyAgent('🙋 客人要求真人客服
+客人：' + s.name + '
+原因：' + reason);   // 以【店家通知】開頭送到 Telegram
+};
+
+if (s.mode === 'human') {                                   // 真人模式：AI 不回，只記錄
   touch(visitorId, { unread: Number(s.unread || 0) + 1 });
+  notifyAgent('💬 ' + s.name + '：' + text);
   return { mode: 'human', messages: [訪客訊息] };
 }
+```
+
+真人客服的回覆會進入之後的 AI 對話歷史，以 assistant 身分加註「（真人客服）」，交回 AI 後模型知道前面真人答應過什麼：
+
+```js
+.map(function (m) {
+  return { role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'agent' ? '（真人客服）' + m.content : m.content };
+});
 ```
 
 管理員回覆即接手：
@@ -150,4 +162,4 @@ public Reply receive(String visitorId, String text) {
 - **輪詢、長輪詢、SSE、WebSocket 怎麼選？** 輪詢最簡單但浪費請求；長輪詢減少空回應；SSE 適合伺服器單向推播，走一般 HTTP；WebSocket 是雙向、延遲最低，但要處理連線管理與水平擴展（sticky session 或訊息代理）。
 - **多台伺服器的 WebSocket**：訪客連在 A 機、客服連在 B 機，訊息要透過 Redis Pub/Sub 或 RabbitMQ 轉送，Spring 用 `enableStompBrokerRelay` 處理。
 - **轉接時要帶上下文**：客服人員看到的是完整對話（包含 AI 的回答），不用請顧客重講一次。
-- **何時自動轉真人**：除了關鍵字，也可以在 AI 連續回答「不確定」、偵測到負面情緒，或涉及金額爭議時主動轉接。
+- **何時自動轉真人**：本站讓模型依提示判斷並呼叫 `request_human`（客訴、退換貨、指定到貨日、超出範圍）。也可以加上程式規則，例如 AI 連續降級、偵測到負面情緒時主動轉接。

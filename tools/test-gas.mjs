@@ -27,6 +27,15 @@ function walk(dir) {
 const props = {};
 const cacheStore = {};
 const fetched = [];
+// NVIDIA API 的模擬：可由測試替換
+let nvidia = body => {
+  const last = body.messages[body.messages.length - 1];
+  if (body.tools && last.role === 'user') {
+    return { code: 200, body: { choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function',
+      function: { name: 'search_products', arguments: '{"keyword":"干貝"}' } }] } }], usage: { prompt_tokens: 50, completion_tokens: 5 } } };
+  }
+  return { code: 200, body: { choices: [{ message: { content: '<think>內部推理</think>（LLM）干貝還有貨' } }] } };
+};
 const mails = [];
 const triggers = [];
 let lockHeld = false;
@@ -56,15 +65,14 @@ const gas = {
       get: k => cacheStore[k] ?? null, put: (k, v) => { cacheStore[k] = v; }, remove: k => { delete cacheStore[k]; }
     })
   },
-  Utilities: { getUuid: () => randomUUID() },
+  Utilities: { getUuid: () => randomUUID(), sleep: () => {} },
   UrlFetchApp: {
     fetch: (url, opt) => {
-      fetched.push({ url, body: JSON.parse(opt.payload) });
-      const llm = url.includes('nvidia');
-      return {
-        getResponseCode: () => 200,
-        getContentText: () => JSON.stringify(llm ? { choices: [{ message: { content: '（LLM）運費 160 元，滿 1500 免運' } }] } : { ok: true })
-      };
+      const body = JSON.parse(opt.payload);
+      fetched.push({ url, body });
+      if (!url.includes('nvidia')) return { getResponseCode: () => 200, getContentText: () => '{"ok":true}' };
+      const r = nvidia(body);
+      return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body) };
     }
   },
   MailApp: { sendEmail: m => mails.push(m) },
@@ -138,15 +146,42 @@ test('Email：MAIL_ENABLED 未開啟時記錄失敗原因，開啟後實際寄�
   assert.ok(mails.some(m => m.to === 'lee@test.tw'));
 });
 
-test('LLM：設定 NVIDIA_API_KEY 後客服改用 LLM，金鑰只出現在 Authorization header', () => {
+test('LLM：設定 NVIDIA_API_KEY 後走 ReAct 工具迴圈；金鑰不外洩；<think> 被清掉', () => {
   assert.equal(post({ action: 'chat', visitorId: 'visitor-gas-01', message: '運費？' }).messages[1].source, 'rules');
   props.NVIDIA_API_KEY = 'nvapi-test';
   context._gasService = null;
-  const r = post({ action: 'chat', visitorId: 'visitor-gas-02', message: '運費？' });
+  const r = post({ action: 'chat', visitorId: 'visitor-gas-02', message: '干貝還有貨嗎' });
   assert.equal(r.messages[1].source, 'llm');
-  const call = fetched.find(f => f.url.includes('nvidia'));
-  assert.equal(call.body.model, 'meta/llama-3.1-8b-instruct');
+  assert.equal(r.messages[1].content, '（LLM）干貝還有貨');
+  const calls = fetched.filter(f => f.url.includes('nvidia'));
+  assert.equal(calls[0].body.model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.ok(calls[0].body.tools.length >= 7);
+  assert.ok(calls[1].body.messages.some(m => m.role === 'tool' && m.content.includes('北海道生食級干貝')));
   assert.ok(!JSON.stringify(r).includes('nvapi-test'));
+});
+
+test('LLM：5xx 重試、主模型失敗改用備援模型，嘗試紀錄寫進 AI 追蹤', () => {
+  const tried = [];
+  nvidia = body => {
+    tried.push(body.model);
+    if (body.model.startsWith('nvidia/')) return { code: 503, body: {} };
+    return { code: 200, body: { choices: [{ message: { content: '備援回覆' } }] } };
+  };
+  const r = post({ action: 'chat', visitorId: 'visitor-gas-03', message: '你好' });
+  assert.equal(r.messages[1].content, '備援回覆');
+  assert.deepEqual(tried, ['nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3.5-lightning-30b-a3b', 'mistralai/mistral-large-4-1t-a52b']);
+  const token = post({ action: 'demoLogin', role: 'admin' }).token;
+  const id = post({ action: 'adminTraces', token }).traces[0].trace_id;
+  const llmStep = post({ action: 'adminTrace', token, trace_id: id }).trace.steps.find(s => s.type === 'llm');
+  assert.equal(llmStep.attempts.length, 4);
+  assert.equal(llmStep.model, 'mistralai/mistral-large-4-1t-a52b');
+
+  tried.length = 0;
+  nvidia = body => { tried.push(body.model); return { code: 400, body: {} }; };     // 4xx 不重試
+  const d = post({ action: 'chat', visitorId: 'visitor-gas-04', message: '運費？' });
+  assert.equal(d.messages[1].source, 'rules');
+  assert.equal(tried.length, 2);                                                   // 主模型 1 次 + 備援 1 次
 });
 
 test('前端不能偽造 Telegram 身分', () => {

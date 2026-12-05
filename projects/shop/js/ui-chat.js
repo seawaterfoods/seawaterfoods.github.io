@@ -6,7 +6,7 @@ var Chat = (function () {
   var $ = UI.$, esc = UI.esc;
   var visitorId, lastId = '', mode = 'ai', pollTimer = null, adminTimer = null, current = null;
 
-  var QUICK = ['運費怎麼算？', '推薦什麼？', '干貝還有貨嗎？', '怎麼保存解凍？', '查訂單', '/human'];
+  var QUICK = ['有什麼推薦？', '干貝還有貨嗎？', '運費怎麼算？', '我的訂單', '查訂單', '/human'];
   var SOURCE = { llm: '🤖 LLM', rules: '📋 規則', order: '🗄️ 訂單資料', system: '系統' };
 
   function getVisitorId() {
@@ -25,7 +25,9 @@ var Chat = (function () {
     var who = m.role === 'agent' ? '👩‍💼 ' + (forAdmin ? esc(m.source) : '客服人員') : m.role === 'ai' ? (SOURCE[m.source] || 'AI') : '';
     return '<div class="bubble ' + side + ' r-' + m.role + '">' +
       (who ? '<small>' + who + '</small>' : '') +
-      '<div>' + esc(m.content).replace(/\n/g, '<br>') + '</div><time>' + esc((m.at || '').slice(11, 16)) + '</time></div>';
+      '<div>' + esc(m.content).replace(/\n/g, '<br>') + '</div><time>' + esc((m.at || '').slice(11, 16)) +
+      (forAdmin && m.trace_id ? ' <a href="#" class="trace-link" data-trace="' + esc(m.trace_id) + '" title="看這則回覆的推理過程">🔍 追蹤</a>' : '') +
+      '</time></div>';
   }
 
   // ---------- 前台 ----------

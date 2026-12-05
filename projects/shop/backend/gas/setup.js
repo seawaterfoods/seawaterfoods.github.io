@@ -20,7 +20,6 @@ function setup() {
   }
   if (!props.getProperty('JWT_SECRET')) props.setProperty('JWT_SECRET', gasRandomHex(64));
   if (!props.getProperty('TELEGRAM_WEBHOOK_SECRET')) props.setProperty('TELEGRAM_WEBHOOK_SECRET', gasRandomHex(32));
-  if (!props.getProperty('NVIDIA_MODEL')) props.setProperty('NVIDIA_MODEL', GAS_DEFAULT_MODEL);
 
   _gasService = null;
   getService().seed();
@@ -64,18 +63,34 @@ function setTelegramWebhook() {
     muteHttpExceptions: true
   });
   Logger.log(res.getContentText());
+  // 註冊指令選單（輸入 / 時出現）
+  UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/setMyCommands', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ commands: [
+      { command: 'start', description: '開始使用' },
+      { command: 'orders', description: '查看我在這裡下的訂單' },
+      { command: 'human', description: '轉接真人客服' },
+      { command: 'ai', description: '切回 AI 客服' }
+    ] })
+  });
 }
 
+/** 實打一次 LLM（含工具定義），確認金鑰與模型可用、模型會不會呼叫工具 */
 function testLlm() {
-  Logger.log(gasLlm([
-    { role: 'system', content: '你是海鮮電商的客服，請用繁體中文簡短回答。' },
-    { role: 'user', content: '請用一句話介紹你自己。' }
-  ]));
+  var trace = [];
+  var r = gasLlm([
+    { role: 'system', content: '你是海鮮電商的客服，商品資訊要用工具查。' },
+    { role: 'user', content: '干貝還有貨嗎？' }
+  ], { tools: [{ type: 'function', function: { name: 'search_products', description: '搜尋商品',
+    parameters: { type: 'object', properties: { keyword: { type: 'string' } } } } }], trace: trace });
+  Logger.log('模型：' + JSON.stringify(gasModels()));
+  Logger.log('嘗試：' + JSON.stringify(trace));
+  Logger.log(r ? '回應：' + JSON.stringify(r.message).slice(0, 500) : '失敗：請檢查 NVIDIA_API_KEY 與 NVIDIA_MODEL');
 }
 
 function showStatus() {
   var p = gasProps().getProperties();
-  ['SHEET_ID', 'NVIDIA_MODEL', 'MAIL_ENABLED', 'TELEGRAM_ADMIN_CHAT', 'WEB_APP_URL'].forEach(function (k) {
+  ['SHEET_ID', 'NVIDIA_MODEL', 'NVIDIA_FALLBACK_MODEL', 'MAIL_ENABLED', 'TELEGRAM_ADMIN_CHAT', 'WEB_APP_URL'].forEach(function (k) {
     Logger.log(k + ' = ' + (p[k] || '（未設定）'));
   });
   ['JWT_SECRET', 'NVIDIA_API_KEY', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET'].forEach(function (k) {

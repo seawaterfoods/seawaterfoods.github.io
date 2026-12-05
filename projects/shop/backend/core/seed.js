@@ -31,6 +31,15 @@ var ShopSeed = {
   ],
 
   /** 示範帳號（密碼會在建立時以 PBKDF2 雜湊，不會以明文存放） */
+  /** 常見問題：整份放進 AI 客服的 system prompt（量小、不常變）。商品會變動，不放 prompt，一律用工具查 */
+  faq: [
+    { id: 'F01', question: '運費怎麼算？', answer: '冷凍宅配運費 NT$160，訂單滿 NT$1,500 免運。' },
+    { id: 'F02', question: '可以用什麼方式付款？', answer: '信用卡（線上付款，示範網站請用測試卡 4242 4242 4242 4242）或銀行轉帳（下單後 3 天內）。' },
+    { id: 'F03', question: '多久會出貨？', answer: '付款後 1～2 個工作天出貨，冷凍宅配 1～2 天送達。指定到貨日需由真人客服確認。' },
+    { id: 'F04', question: '收到後怎麼保存、解凍？', answer: '收到請立即冷凍。解凍建議前一晚移到冷藏室慢慢退冰，退冰後不建議再冷凍。' },
+    { id: 'F05', question: '商品有問題可以退換嗎？', answer: '生鮮商品不適用七天鑑賞期；到貨有損壞請於 24 小時內拍照，由真人客服處理。' },
+    { id: 'F06', question: '客服時間？', answer: 'AI 客服 24 小時；真人客服週一至週五 10:00–18:00。' }
+  ],
   accounts: [
     { id: 'U-ADMIN', email: 'admin@seawater.example', name: '店長小海', phone: '0900000001', role: 'admin', password: 'admin1234' },
     { id: 'U-DEMO', email: 'member@seawater.example', name: '示範會員', phone: '0912345678', role: 'member', password: 'member1234' }

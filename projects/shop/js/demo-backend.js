@@ -18,7 +18,7 @@ var DemoBackend = (function () {
 
   var DB_KEY = 'swf_demo_db';
   var SECRET_KEY = 'swf_demo_secret';
-  var DB_VERSION = 3; // 示範資料結構變動時遞增，舊資料會自動重建
+  var DB_VERSION = 4; // 示範資料結構變動時遞增，舊資料會自動重建
 
   function LocalStorageRepo() {
     var db = null;

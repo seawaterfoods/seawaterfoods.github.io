@@ -52,17 +52,12 @@ function handleTelegram(update, secret) {
   var chatId = String(msg.chat.id);
   var text = String(msg.text).trim();
 
-  if (text === '/start') {
-    gasTelegramSend(chatId, '歡迎來到海味鮮市（技術示範）🦐\n可以問我運費、付款、配送、保存方式或商品價格，\n也能傳「訂單編號 手機」查訂單。\n輸入 /human 轉真人客服，/ai 切回 AI。');
-    return;
-  }
-
   var res = getService().handle(
     { action: 'chat', visitorId: 'tg_' + chatId, name: (msg.from && msg.from.first_name) || 'Telegram 使用者', message: text },
     { trusted: true, channel: 'telegram' }
   );
   if (!res.ok) { gasTelegramSend(chatId, res.error); return; }
   res.messages.forEach(function (m) {
-    if (m.role === 'ai' || m.role === 'system') gasTelegramSend(chatId, m.content);
+    if (m.role === 'ai' || m.role === 'system') gasTelegramSend(chatId, m.content);   // /start 等指令也由客服模組回覆
   });
 }
