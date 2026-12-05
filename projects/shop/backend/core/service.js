@@ -46,6 +46,7 @@ function createShopService(deps) {
 
   var routes = {};
   var seeders = [];
+  var subscribers = {};
   var authenticator = null;
 
   var ctx = {
@@ -63,6 +64,18 @@ function createShopService(deps) {
     },
     onSeed: function (fn) { seeders.push(fn); },
     setAuthenticator: function (fn) { authenticator = fn; },
+
+    /**
+     * 領域事件：下單、付款、出貨後通知其他模組（寄信、客服…）。
+     * 訂閱者失敗不影響主流程，只記錄錯誤。
+     * Java 對照：ApplicationEventPublisher + @TransactionalEventListener(phase = AFTER_COMMIT)
+     */
+    subscribe: function (event, fn) { (subscribers[event] = subscribers[event] || []).push(fn); },
+    publish: function (event, payload) {
+      (subscribers[event] || []).forEach(function (fn) {
+        try { fn(payload); } catch (e) { if (deps.logError) deps.logError(e, { event: event }); }
+      });
+    },
 
     error: function (code, message) { return new ShopError(code, message); },
 

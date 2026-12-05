@@ -23,6 +23,9 @@ var Help = (function () {
     { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份 Service 換掉 Repository', hint: '點右上角模式標籤' },
     { id: 'products', group: '購物流程', title: '商品瀏覽、搜尋與分類', hint: '搜尋「蝦」或點分類' },
     { id: 'cart', group: '購物流程', title: '購物車與運費計算', hint: '加入商品後打開購物車' },
+    { id: 'checkout', group: '購物流程', title: '下單：防超賣與冪等', hint: '結帳後展開「再送一次」' },
+    { id: 'order-state', group: '購物流程', title: '訂單狀態機', hint: '訂單卡片上的狀態旁有 ?' },
+    { id: 'order-lookup', group: '購物流程', title: '查詢訂單與資料存取控制', hint: '右上角「🔎 查訂單」' },
     { id: 'jwt', group: '會員與權限', title: 'JWT 登入流程', hint: '右上角「登入」→ 一鍵登入，再點名字看 token' },
     { id: 'password', group: '會員與權限', title: '密碼雜湊與登入防護', hint: '故意輸錯密碼 5 次試試' },
     { id: 'rbac', group: '會員與權限', title: '角色權限（RBAC）', hint: '用示範會員呼叫後台 API 會被拒絕' }

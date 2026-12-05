@@ -179,5 +179,5 @@ http.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
 - **JWT 和 Session 的差別**：Session 把狀態存在伺服器，靠 cookie 裡的 session id 查回來；JWT 把狀態放在 token 裡，伺服器只驗簽。JWT 適合多台伺服器或微服務（不用共享 session store），代價是**無法主動作廢**。
 - **怎麼登出或撤銷 JWT？** 常見做法：1. access token 設短效期（15 分鐘～2 小時），搭配 refresh token；2. 把 `jti` 放進 Redis 黑名單直到原本的 exp；3. 使用者資料存一個 `token_version`，改密碼時遞增，驗證時比對。本站只做了前端刪除 token，屬於最簡化版本。
 - **Payload 不是加密的**：base64url 誰都能解，所以不能放密碼、身分證號這類資料。要加密內容得用 JWE。
-- **HS256 與 RS256**：HS256 簽發與驗證用同一把金鑰，適合單一服務；RS256 用私鑰簽、公鑰驗，適合多個服務驗證同一個認證中心簽發的 token（像我在 Keycloak SSO 的經驗，資源服務只拿公鑰）。
+- **HS256 與 RS256**：HS256 簽發與驗證用同一把金鑰，適合單一服務；RS256 用私鑰簽、公鑰驗，適合多個服務驗證同一個認證中心簽發的 token（例如 Keycloak 這類認證中心簽發 token，各資源服務只需要公鑰就能驗證）。
 - **token 存哪裡？** localStorage 方便但怕 XSS；HttpOnly + Secure + SameSite cookie 能擋 XSS 讀取，但要處理 CSRF。本站因為跨網域呼叫 GAS 無法使用 cookie，只能放 localStorage，並對所有輸出做跳脫降低 XSS 風險。
