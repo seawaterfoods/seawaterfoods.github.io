@@ -41,7 +41,9 @@ var Api = (function () {
     return demo;
   }
 
-  function call(action, data) {
+  /** opt.quiet：背景輪詢用，成功時不寫入 API 紀錄，避免洗版 */
+  function call(action, data, opt) {
+    opt = opt || {};
     var body = { action: action, requestId: newRequestId() };
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
     var token = localStorage.getItem(TOKEN_KEY);
@@ -72,7 +74,8 @@ var Api = (function () {
     }
 
     return promise.then(function (res) {
-      record(mode, body, res, Date.now() - started);
+      var boring = opt.quiet && res.ok;
+      if (!boring) record(mode, body, res, Date.now() - started);
       if (!res.ok) {
         if (res.code === 'UNAUTHORIZED' && body.token) emit('unauthorized', res);
         var err = new Error(res.error || '發生錯誤');

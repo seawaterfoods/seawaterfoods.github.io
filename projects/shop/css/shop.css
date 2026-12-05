@@ -232,3 +232,43 @@ footer.foot { background: var(--ink); color: #c9d6e0; padding: 36px 16px 110px; 
   .brand small { display: none; }
   .top-btn { padding: 6px 10px; font-size: 14px; }
 }
+
+/* ---------- 客服 ---------- */
+.chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 18; border: 0; border-radius: 999px; background: var(--coral); color: #fff;
+  padding: 12px 18px; font-size: 18px; box-shadow: 0 8px 24px rgba(231, 111, 81, .4); display: flex; gap: 6px; align-items: center; }
+.chat-fab span { font-size: 15px; font-weight: 700; }
+.chat-fab.hide { display: none; }
+.chat-box { position: fixed; right: 20px; bottom: 20px; z-index: 19; width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100vh - 100px));
+  background: var(--paper); border-radius: 16px; box-shadow: 0 16px 48px rgba(20, 40, 58, .25); display: none; flex-direction: column; overflow: hidden; }
+.chat-box.on { display: flex; }
+.chat-box header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: var(--sea); color: #fff; }
+.chat-box header .x { background: none; border: 0; color: #fff; font-size: 22px; line-height: 1; }
+.chat-mode { font-size: 12px; background: rgba(255,255,255,.18); border-radius: 999px; padding: 1px 8px; }
+.chat-mode.human { background: var(--coral); }
+.chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.bubble { max-width: 82%; padding: 8px 12px; border-radius: 14px; font-size: 14px; background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.bubble small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.bubble time { display: block; font-size: 10px; color: var(--muted); text-align: right; }
+.bubble.right { align-self: flex-end; background: var(--sea); color: #fff; }
+.bubble.right time, .bubble.right small { color: rgba(255,255,255,.7); }
+.bubble.left { align-self: flex-start; }
+.bubble.center { align-self: center; background: var(--soft); color: var(--sea); font-size: 12px; text-align: center; box-shadow: none; }
+.bubble.r-agent { border-left: 3px solid var(--coral); }
+.bubble.right.r-agent { border-left: 0; border-right: 3px solid var(--coral); }
+.bubble.typing { color: var(--muted); letter-spacing: 2px; }
+.chat-quick { display: flex; gap: 6px; padding: 8px 10px 0; overflow-x: auto; background: var(--paper); }
+.chat-quick button { flex: none; border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.chat-box form, #caForm { display: flex; gap: 8px; padding: 10px; background: var(--paper); border-top: 1px solid var(--line); }
+.chat-box form input, #caForm input { flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-width: 0; }
+.chat-box form .primary, #caForm .primary { width: auto; padding: 8px 16px; }
+.chat-admin { display: grid; grid-template-columns: 280px 1fr; gap: 12px; height: calc(100vh - 190px); min-height: 420px; }
+.chat-admin aside { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.chat-admin section { display: flex; flex-direction: column; background: var(--paper); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.chat-admin section header { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.ca-item { text-align: left; border: 1px solid var(--line); background: var(--paper); border-radius: 12px; padding: 8px 10px; display: grid;
+  grid-template-columns: 1fr auto auto; gap: 2px 6px; align-items: center; }
+.ca-item.on { border-color: var(--sea); background: var(--soft); }
+.ca-item small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-mode { font-size: 11px; border-radius: 999px; padding: 0 6px; background: var(--soft); color: var(--sea); }
+.ca-mode.human { background: var(--coral); color: #fff; }
+@media (max-width: 720px) { .chat-admin { grid-template-columns: 1fr; height: auto; } .chat-admin aside { max-height: 200px; } .chat-admin section { height: 60vh; } }

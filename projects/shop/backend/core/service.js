@@ -123,9 +123,14 @@ function createShopService(deps) {
   }
   ctx.seed = seed;
 
-  /** 唯一入口 */
-  function handle(req) {
+  /**
+   * 唯一入口
+   * @param req  前端送來的 JSON（不可信）
+   * @param meta 伺服器端附加的資訊（可信），例如 {trusted:true, channel:'telegram'}；前端無法設定
+   */
+  function handle(req, meta) {
     req = req || {};
+    meta = meta || {};
     try {
       var route = routes[req.action];
       if (!route) throw ctx.error('NOT_FOUND', '未知的 action：' + req.action);
@@ -138,7 +143,7 @@ function createShopService(deps) {
         if (user.role !== 'admin') throw ctx.error('FORBIDDEN', '需要管理員權限');
       }
 
-      var result = route.handler(req, user) || {};
+      var result = route.handler(req, user, meta) || {};
       result.ok = true;
       return result;
     } catch (e) {

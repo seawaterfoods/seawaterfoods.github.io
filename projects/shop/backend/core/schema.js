@@ -14,7 +14,7 @@ var ShopSchema = {
   payments: ['payment_id', 'order_id', 'amount', 'card_brand', 'card_last4', 'result', 'message', 'created_at'],
   outbox: ['id', 'to', 'subject', 'body', 'status', 'created_at'],
   chat_sessions: ['visitor_id', 'name', 'channel', 'mode', 'unread', 'updated_at'],
-  chat_messages: ['id', 'visitor_id', 'role', 'content', 'created_at']
+  chat_messages: ['id', 'visitor_id', 'role', 'source', 'content', 'created_at']
 };
 
 /** 各表的主鍵欄位 */
