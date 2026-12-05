@@ -1,1 +1,0 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/seawaterfoods/2048/sw.js', { scope: '/seawaterfoods/2048/' })})}
