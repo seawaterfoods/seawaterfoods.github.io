@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>學習日誌｜SeaWaterFoods</title>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <section class="section">
+    <h2>學習日誌</h2>
+    <p class="sub">邊學邊記錄。新增日誌的方式見 repo 的 README。</p>
+
+    <div class="toolbar">
+      <input class="search" id="q" placeholder="搜尋標題、內容摘要…" autocomplete="off">
+    </div>
+    <div id="tags" style="margin-bottom:18px"></div>
+    <div id="list" class="grid"><div class="empty">載入中…</div></div>
+  </section>
+</main>
+
+<script>
+  Site.renderChrome('blog');
+
+  var posts = [], currentTag = new URLSearchParams(location.search).get('tag') || '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  fetch('posts.json', { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (data) { posts = data; renderTags(); render(); })
+    .catch(function (e) { $('list').innerHTML = '<div class="empty">讀取失敗：' + Site.esc(e.message) + '</div>'; });
+
+  $('q').addEventListener('input', render);
+
+  function renderTags() {
+    var count = {};
+    posts.forEach(function (p) { (p.tags || []).forEach(function (t) { count[t] = (count[t] || 0) + 1; }); });
+    var tags = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; });
+    $('tags').innerHTML = ['<button class="tag' + (currentTag ? '' : ' on') + '" data-tag="">全部 ' + posts.length + '</button>']
+      .concat(tags.map(function (t) {
+        return '<button class="tag' + (t === currentTag ? ' on' : '') + '" data-tag="' + Site.esc(t) + '">' +
+          Site.esc(t) + ' ' + count[t] + '</button>';
+      })).join('');
+    $('tags').querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        currentTag = b.getAttribute('data-tag');
+        history.replaceState(null, '', currentTag ? '?tag=' + encodeURIComponent(currentTag) : location.pathname);
+        renderTags(); render();
+      });
+    });
+  }
+
+  function render() {
+    var q = $('q').value.trim().toLowerCase();
+    var list = posts.filter(function (p) {
+      if (currentTag && (p.tags || []).indexOf(currentTag) < 0) return false;
+      return !q || (p.title + ' ' + p.excerpt + ' ' + (p.tags || []).join(' ')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) { $('list').innerHTML = '<div class="empty">沒有符合的日誌</div>'; return; }
+    $('list').innerHTML = list.map(function (p) {
+      var url = 'post.html?p=' + encodeURIComponent(p.slug);
+      return '<article class="card post-item">' +
+        (p.cover ? '<a href="' + url + '"><img class="cover" loading="lazy" src="' + Site.esc(p.cover) + '" alt=""></a>' : '<div></div>') +
+        '<div><h3><a href="' + url + '">' + Site.esc(p.title) + '</a></h3>' +
+        '<div class="meta">' + Site.esc(p.date.slice(0, 10)) + (p.category ? '・' + Site.esc(p.category) : '') + '</div>' +
+        '<p class="excerpt">' + Site.esc(p.excerpt) + '</p>' +
+        (p.tags || []).map(function (t) { return '<span class="tag">' + Site.esc(t) + '</span>'; }).join('') +
+        '</div></article>';
+    }).join('');
+  }
+</script>
+</body>
+</html>

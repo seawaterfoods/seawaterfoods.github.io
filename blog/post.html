@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>學習日誌｜SeaWaterFoods</title>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link id="hljs-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <article class="article">
+    <header>
+      <h1 id="title">載入中…</h1>
+      <div class="meta" id="meta"></div>
+    </header>
+    <div id="content"></div>
+    <nav class="post-nav" id="nav"></nav>
+  </article>
+</main>
+
+<script>
+  Site.renderChrome('blog');
+  Site.syncHljsTheme();
+
+  // 文章以 ?p=<檔名> 指定，對應 blog/posts/<檔名>.md
+  var slug = new URLSearchParams(location.search).get('p') || '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  if (!/^[\w.-]+$/.test(slug)) {
+    showError('找不到這篇日誌');
+  } else {
+    Promise.all([
+      Site.fetchText('posts/' + slug + '.md'),
+      fetch('posts.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).catch(function () { return []; })
+    ]).then(function (res) {
+      var parsed = Site.parseFrontMatter(res[0]), meta = parsed.meta;
+      document.title = (meta.title || slug) + '｜SeaWaterFoods';
+      $('title').textContent = meta.title || slug;
+      var tags = Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []);
+      $('meta').innerHTML = Site.esc(String(meta.date || '').slice(0, 10)) +
+        (meta.category ? '・' + Site.esc(meta.category) : '') + '　' +
+        tags.map(function (t) { return '<a class="tag" href="./?tag=' + encodeURIComponent(t) + '">' + Site.esc(t) + '</a>'; }).join('');
+      Site.renderMarkdown(parsed.body, $('content'));
+      renderNav(res[1]);
+    }).catch(function (e) { showError(e.message); });
+  }
+
+  function renderNav(posts) {
+    var i = posts.findIndex(function (p) { return p.slug === slug; });
+    if (i < 0) return;
+    var newer = posts[i - 1], older = posts[i + 1];
+    $('nav').innerHTML =
+      (older ? '<a href="?p=' + encodeURIComponent(older.slug) + '">← ' + Site.esc(older.title) + '</a>' : '<span></span>') +
+      (newer ? '<a href="?p=' + encodeURIComponent(newer.slug) + '">' + Site.esc(newer.title) + ' →</a>' : '<span></span>');
+  }
+
+  function showError(msg) {
+    $('title').textContent = '讀取失敗';
+    $('content').innerHTML = '<p class="muted">' + Site.esc(msg) + '</p><p><a href="./">回到日誌列表</a></p>';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>找不到頁面｜SeaWaterFoods</title>
+  <script>
+    // 舊版 Hexo 網址轉址到新結構（GitHub Pages 找不到檔案時會回傳這一頁）
+    (function () {
+      var p = decodeURIComponent(location.pathname);
+      var m;
+      if ((m = /^\/seawaterfoods\/\d{4}\/\d{2}\/\d{2}\/([^/]+)/.exec(p))) {
+        location.replace('/blog/post.html?p=' + encodeURIComponent(m[1]));
+      } else if ((m = /^\/seawaterfoods\/tags\/([^/]+)/.exec(p))) {
+        location.replace('/blog/?tag=' + encodeURIComponent(m[1]));
+      } else if (/^\/(seawaterfoods\/)?2048(\/|$)/.test(p)) {
+        location.replace('/projects/2048/');
+      } else if (/^\/seawaterfoods\/(about|author)(\/|$)/.test(p)) {
+        location.replace('/');
+      } else if (/^\/seawaterfoods(\/|$)/.test(p)) {
+        location.replace('/blog/');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <section class="section" style="text-align:center">
+    <h2>404｜找不到這個頁面</h2>
+    <p class="sub">網址可能已經搬家了。</p>
+    <p><a class="btn" href="/">回首頁</a> <a class="btn ghost" href="/blog/">學習日誌</a></p>
+  </section>
+</main>
+<script>Site.renderChrome('');</script>
+</body>
+</html>

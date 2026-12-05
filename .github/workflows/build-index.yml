@@ -1,0 +1,35 @@
+# 新增或修改日誌、Java 練習檔後，自動重新產生索引檔並 commit 回分支。
+# 讓你在 GitHub 網頁上直接新增 .md 也能出現在日誌列表，不需要本機安裝 Node。
+name: build-index
+
+on:
+  push:
+    paths:
+      - 'blog/posts/**'
+      - 'projects/java-practice/src/**'
+      - 'tools/build-index.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/build-index.mjs
+      - name: Commit 索引檔（有變更時）
+        run: |
+          if git diff --quiet; then
+            echo "索引檔沒有變更"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add blog/posts.json projects/java-practice/files.json
+          git commit -m "chore: 自動更新索引檔"
+          git push
