@@ -38,7 +38,7 @@ var Catalog = (function () {
 
   function picHtml(p, cls) {
     return '<div class="pic ' + (cls || '') + '" style="background:linear-gradient(135deg,' + esc(p.color) + ',' + esc(p.color) + 'aa)" data-detail="' + esc(p.id) + '">' +
-      esc(p.emoji) + '<span class="origin">📍 ' + esc(p.origin) + '</span></div>';
+      esc(p.emoji) + '<span class="origin">' + esc(p.origin) + '</span></div>';
   }
 
   function render() {
