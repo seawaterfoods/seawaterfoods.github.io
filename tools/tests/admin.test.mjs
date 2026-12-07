@@ -16,6 +16,40 @@ export default (test, { createTestService, assert }) => {
     assert.equal(done.order.history.length, 4);
   });
 
+  test('adminDashboard：今日、待辦、近 7 日、熱銷（排除取消）、低庫存、客服與 AI', () => {
+    const { call } = createTestService();
+    const token = admin(call);
+    const empty = call('adminDashboard', { token });
+    assert.equal(empty.days.length, 7);
+    assert.equal(empty.today.orders, 0);
+    assert.deepEqual(empty.topProducts, []);
+
+    const o1 = call('createOrder', { ...buyer, requestId: 'd1', items: [{ product_id: 'P001', qty: 2 }] }).order;
+    call('createOrder', { ...buyer, requestId: 'd2', items: [{ product_id: 'P003', qty: 1 }] });
+    const o3 = call('createOrder', { ...buyer, requestId: 'd3', items: [{ product_id: 'P002', qty: 9 }] }).order;
+    call('adminSetStatus', { token, order_id: o1.order_id, status: '已付款' });
+    call('adminSetStatus', { token, order_id: o3.order_id, status: '已取消', note: '測試' });
+    call('chat', { visitorId: 'visitor-dash-0001', message: '運費怎麼算？' });
+    call('chat', { visitorId: 'visitor-dash-0001', message: '/human' });
+
+    const d = call('adminDashboard', { token });
+    assert.equal(d.today.orders, 3);
+    assert.equal(d.today.revenue, o1.total);                 // 只算已付款
+    assert.deepEqual(d.todo, { toPay: 1, toShip: 1 });
+    assert.equal(d.days[6].orders, 3);
+    assert.equal(d.days[6].date, d.generatedAt.slice(0, 10));
+    assert.equal(d.topProducts[0].id, 'P001');
+    assert.equal(d.topProducts[0].qty, 2);
+    assert.ok(!d.topProducts.some(p => p.id === 'P002'));    // 取消的訂單不算熱銷
+    assert.ok(d.products.lowStock.some(p => p.id === 'P003' && p.stock === 5));
+    assert.equal(d.chat.waitingHuman, empty.chat.waitingHuman + 1);     // 示範資料本身就有一筆等待真人的對話
+    assert.ok(d.ai.total > empty.ai.total && d.ai.ok > empty.ai.ok);
+    assert.equal(d.recentOrders.length, 3);
+
+    const member = call('demoLogin', { role: 'member' }).token;
+    assert.equal(call('adminDashboard', { token: member }).code, 'FORBIDDEN');
+  });
+
   test('admin：會員呼叫後台 API 得到 403', () => {
     const { call } = createTestService();
     const member = call('demoLogin', { role: 'member' }).token;
