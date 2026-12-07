@@ -8,6 +8,6 @@
  * 這兩個值都會公開在前端，不是機密。API Key、JWT 金鑰等機密只存在 GAS 的 Script Properties。
  */
 window.SHOP_CONFIG = {
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbw83OunuhsZEj0U2CZjUwJjTqoGml9phK_Twkop1M3ZllGElFNhFaqf6jWbS63o7PqW/exec',
   telegramBot: ''
 };
