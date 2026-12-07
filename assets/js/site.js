@@ -110,14 +110,55 @@
     return renderMermaid(el);
   }
 
+  // ---------- Mermaid 配色 ----------
+  // 用 base 主題，顏色取自當前頁面的 CSS 變數：作品集（--accent…）與海味鮮市（--sea、--soft…）各自配色。
+  // 深淺色依「頁面實際底色」判斷，而不是 data-theme：海味鮮市沒有深色版，不能套深色圖。
+  function cssVar(names, fallback) {
+    var cs = getComputedStyle(document.documentElement);
+    for (var i = 0; i < names.length; i++) {
+      var v = cs.getPropertyValue(names[i]).trim();
+      if (/^#[0-9a-f]{6}$/i.test(v)) return v;          // base 主題只吃 hex，會自行推算衍生色
+    }
+    return fallback;
+  }
+  function isDark(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) < 128;
+  }
+  function mermaidThemeVars() {
+    var paper = cssVar(['--paper'], '#ffffff');
+    var ink = cssVar(['--ink'], '#12333d');
+    var muted = cssVar(['--muted'], '#557078');
+    var line = cssVar(['--line'], '#d3e3e1');
+    var accent = cssVar(['--accent', '--sea'], '#0b6e7a');
+    var soft = cssVar(['--accent-soft', '--soft'], '#dcefed');
+    var alt = cssVar(['--shallow', '--bg'], '#f4f8f7');
+    var dark = isDark(paper);
+    var note = dark ? '#3b3520' : '#fff4cc';
+    return {
+      darkMode: dark, background: paper, fontFamily: getComputedStyle(document.body).fontFamily, fontSize: '15px',
+      textColor: ink, titleColor: ink, lineColor: muted,
+      primaryColor: soft, primaryTextColor: ink, primaryBorderColor: accent,
+      secondaryColor: alt, secondaryTextColor: ink, secondaryBorderColor: line,
+      tertiaryColor: paper, tertiaryTextColor: ink, tertiaryBorderColor: line,
+      mainBkg: soft, nodeBorder: accent, clusterBkg: alt, clusterBorder: line, edgeLabelBackground: paper,
+      // 循序圖
+      actorBkg: soft, actorBorder: accent, actorTextColor: ink, actorLineColor: line,
+      signalColor: ink, signalTextColor: ink, labelBoxBkgColor: soft, labelBoxBorderColor: accent, labelTextColor: ink,
+      loopTextColor: ink, activationBkgColor: alt, activationBorderColor: accent, sequenceNumberColor: paper,
+      noteBkgColor: note, noteTextColor: ink, noteBorderColor: line,
+      // 狀態圖
+      labelColor: ink, altBackground: alt
+    };
+  }
+
   var mermaidLoading = null;
   function renderMermaid(el) {
     var nodes = el.querySelectorAll('.mermaid');
     if (!nodes.length) return Promise.resolve();
     if (!mermaidLoading) {
       mermaidLoading = loadScript('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js').then(function () {
-        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-        window.mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+        window.mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: mermaidThemeVars(), securityLevel: 'strict' });
       });
     }
     return mermaidLoading.then(function () { return window.mermaid.run({ nodes: nodes }); })
