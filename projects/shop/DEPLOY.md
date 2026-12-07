@@ -46,9 +46,24 @@ clasp push                           # 會覆蓋該專案現有的程式碼
 1. 填到 `projects/shop/config.js` 的 `apiUrl`
 2. 也填到 Script Properties 的 `WEB_APP_URL`（Telegram 用）
 
-之後修改程式要「管理部署作業」→ 編輯 → 版本選「新版本」，網址才會更新內容（網址不變）。
+## 5. 更新程式
 
-## 5. 選用功能（專案設定 → 指令碼屬性）
+改完程式後要推上去，再把既有部署更新到新版本，網址才會換成新內容（網址不變）：
+
+```bash
+cd projects/shop/backend
+clasp push --force                                  # 推送程式碼
+clasp deployments                                   # 查詢部署 ID（/exec 網址中間那串；clasp 3 起為 list-deployments）
+clasp deploy -i <部署 ID> -d "這次改了什麼"          # 更新既有部署，不會產生新網址
+```
+
+也可以在編輯器「管理部署作業」→ 編輯 → 版本選「新版本」。
+
+> ⚠️ 推送前先確認 `appsscript.json` 沒有被改回預設值。這個檔案要有 `webapp`（`executeAs: USER_DEPLOYING`、`access: ANYONE_ANONYMOUS`）、四項 `oauthScopes` 與 `timeZone: Asia/Taipei`；缺了 `webapp` 的話，部署後網址會顯示「找不到網頁」。
+
+不要用 `clasp deploy` 不加 `-i`，那會建立新部署、產生新網址，`config.js` 的 `apiUrl` 和 Telegram Webhook 都得跟著改。
+
+## 6. 選用功能（專案設定 → 指令碼屬性）
 
 | 屬性 | 用途 |
 |---|---|
@@ -65,13 +80,9 @@ clasp push                           # 會覆蓋該專案現有的程式碼
 - `setTelegramWebhook`：設定 Telegram Webhook（需要 `TELEGRAM_BOT_TOKEN` 與 `WEB_APP_URL`），並把 Bot username 填到 `config.js` 的 `telegramBot`
 - `showStatus`：檢查目前設定
 
-## 6. 本機測試
+## 7. 本機測試
 
-```bash
-node tools/test-shop.mjs           # 核心邏輯（記憶體 Repository）
-node tools/test-shop.mjs --sheet   # 核心邏輯 + GAS 的 SheetRepo（模擬試算表，值一律是字串）
-node tools/test-gas.mjs            # GAS 部署層冒煙測試（模擬 GAS 全域服務）
-```
+推送前先跑測試，指令見根目錄 [README.md](../../README.md#測試)。
 
 ## 檔案對照
 

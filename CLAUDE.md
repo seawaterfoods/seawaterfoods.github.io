@@ -13,6 +13,12 @@ The site has four parts:
 - **Seafood shop demo 海味鮮市:** `projects/shop/`. This is where most of the code is.
 - **AI 應用開發 page:** `ai/index.html` renders `ai/ai.md`. Keep its facts in sync with the chat module (tools, limits, models), and don't add numbers or claims without a source. It links into the shop with `/projects/shop/?help=<topic>`, which opens that explainer.
 
+## Documentation map
+
+- `README.md` (Chinese): human-facing developer guide; structure, preview, blog, shop overview, demo order, tests. Keep it in sync when adding features, topics, tools or top-level folders.
+- `projects/shop/DEPLOY.md`: GAS deployment and updates (`clasp push --force` then `clasp deploy -i <id>`), Script Properties.
+- This file: rules for AI tools. Don't duplicate README content here; link to it.
+
 ## Commands
 
 Node 18+ is required. Nothing needs to be installed.
