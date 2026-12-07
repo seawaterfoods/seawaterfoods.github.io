@@ -1,5 +1,19 @@
 [
   {
+    "slug": "build-seawaterfoods",
+    "title": "重建作品集與海味鮮市：從 Hexo 到免建置網站",
+    "date": "2026-12-07 14:00:00",
+    "category": "專案紀錄",
+    "tags": [
+      "Google Apps Script",
+      "AI",
+      "JavaScript",
+      "Spring Boot"
+    ],
+    "cover": "",
+    "excerpt": "這個網站是 2021 年用 Hexo 架的，後來就沒什麼更新，最新的文章還停在剛轉職時寫的 LeetCode 和 JUnit 筆記。最近準備面試，想說乾脆整個重做，順便做一個能直接打開來操作的電商網站，面試時比較好 demo，就是現在的「海…"
+  },
+  {
     "slug": "JUnit5-8",
     "title": "JUnit5學習(八)-Composed Annotations",
     "date": "2021-03-04 17:00:19",
