@@ -12,6 +12,7 @@
     { href: '/', label: '關於我', key: 'home' },
     { href: '/#projects', label: '作品', key: 'projects' },
     { href: '/projects/shop/', label: '海味鮮市', key: 'shop' },
+    { href: '/ai/', label: 'AI 應用', key: 'ai' },
     { href: '/blog/', label: '學習日誌', key: 'blog' }
   ];
 

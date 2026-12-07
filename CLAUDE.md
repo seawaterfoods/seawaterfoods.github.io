@@ -11,6 +11,7 @@ The site has four parts:
 - **Blog:** `blog/`. Posts live in `blog/posts/*.md`, and `blog/posts.json` is generated from them.
 - **Java practice browser:** `projects/java-practice/`. `files.json` is generated.
 - **Seafood shop demo 海味鮮市:** `projects/shop/`. This is where most of the code is.
+- **AI 應用開發 page:** `ai/index.html` renders `ai/ai.md`. Keep its facts in sync with the chat module (tools, limits, models), and don't add numbers or claims without a source. It links into the shop with `/projects/shop/?help=<topic>`, which opens that explainer.
 
 ## Commands
 

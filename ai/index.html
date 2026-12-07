@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 應用開發｜SeaWaterFoods</title>
+  <meta name="description" content="Joe Wu 的 AI 應用開發說明：電商 AI 客服的設計、用 AI 寫程式的提示方式與實際應用。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Noto+Sans+TC:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link id="hljs-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <article class="article ai-page">
+    <header>
+      <h1>AI 應用開發</h1>
+      <p class="lead">
+        兩件事：把 LLM 放進產品裡，以及用 AI 寫程式。前者以海味鮮市的 AI 客服為例，
+        後者是我和 AI 協作時的做法，最後列出實際用在哪些專案。
+      </p>
+      <nav class="toc" id="toc" aria-label="本頁章節"></nav>
+    </header>
+    <div id="content"><p class="muted">載入中…</p></div>
+  </article>
+</main>
+
+<script>
+  Site.renderChrome('ai');
+  Site.syncHljsTheme();
+
+  var content = document.getElementById('content');
+  Site.fetchText('/ai/ai.md').then(function (md) {
+    return Site.renderMarkdown(md, content);
+  }).then(function () {
+    // 依 ## 標題產生章節連結
+    var toc = document.getElementById('toc');
+    content.querySelectorAll('h2').forEach(function (h, i) {
+      h.id = 'sec-' + (i + 1);
+      var a = document.createElement('a');
+      a.className = 'tag';
+      a.href = '#' + h.id;
+      a.textContent = h.textContent;
+      toc.appendChild(a);
+    });
+    if (location.hash) { var t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+  }).catch(function (e) {
+    content.innerHTML = '<p class="muted">讀取失敗：' + Site.esc(e.message) + '</p>';
+  });
+</script>
+</body>
+</html>

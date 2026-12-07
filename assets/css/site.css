@@ -201,6 +201,11 @@ button.tag.on { background: var(--accent); color: var(--accent-ink); }
 }
 .markdown img { border-radius: 12px; }
 .markdown .mermaid { background: var(--paper); text-align: center; margin: 1em 0; border-radius: 12px; }
+/* ---------- AI 應用頁 ---------- */
+.ai-page .lead { color: var(--muted); font-size: 17px; margin: 0 0 18px; }
+.ai-page .toc { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 12px; }
+.ai-page .toc a:hover { text-decoration: none; }
+.ai-page .markdown h2 { scroll-margin-top: 80px; }
 .post-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
 
 /* ---------- Java 練習瀏覽器 ---------- */

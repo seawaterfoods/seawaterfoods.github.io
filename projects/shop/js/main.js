@@ -93,6 +93,9 @@
       if (m && m.init) m.init();
     });
     Catalog.load();
-    if (/guide=1/.test(location.search)) Help.guide();
+    // ?help=<主題>：從作品集等外部頁面直接打開某篇說明（只接受已登記的主題）
+    var helpId = new URLSearchParams(location.search).get('help');
+    if (helpId && Help.topics.some(function (t) { return t.id === helpId; })) Help.open(helpId);
+    else if (/guide=1/.test(location.search)) Help.guide();
   });
 })();
