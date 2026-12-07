@@ -8,7 +8,7 @@
   // ---------- 模式標籤（Demo / Live） ----------
   function renderMode() {
     var mode = Api.getMode();
-    $('modePill').textContent = mode === 'demo' ? 'DEMO 模式' : 'LIVE・GAS';
+    $('modePill').textContent = mode === 'demo' ? T('DEMO 模式') : 'LIVE・GAS';
     $('modePill').classList.toggle('live', mode === 'live');
   }
 
@@ -17,15 +17,14 @@
     UI.drawer({
       owner: 'mode', title: '執行模式', help: 'demo-mode',
       body:
-        '<p>目前：<b>' + (mode === 'demo' ? 'Demo 模式' : 'Live 模式（Google Apps Script）') + '</b></p>' +
+        '<p>' + T('目前：') + '<b>' + (mode === 'demo' ? T('Demo 模式') : T('Live 模式（Google Apps Script）')) + '</b></p>' +
         '<div class="msg info">' +
-        '<b>Demo</b>：後端程式直接在你的瀏覽器執行，資料存在 localStorage，完全離線也能操作。<br>' +
-        '<b>Live</b>：請求送到 Google Apps Script，資料存在 Google Sheets，可收到 Email、使用 LLM 客服與 Telegram。' +
+        T('<b>Demo</b>：後端程式直接在你的瀏覽器執行，資料存在 localStorage，完全離線也能操作。<br><b>Live</b>：請求送到 Google Apps Script，資料存在 Google Sheets，可收到 Email、使用 LLM 客服與 Telegram。') +
         '</div>' +
         (Api.hasLive()
-          ? '<button class="primary" data-switch="' + (mode === 'demo' ? 'live' : 'demo') + '">切換到 ' + (mode === 'demo' ? 'Live' : 'Demo') + ' 模式</button>'
-          : '<div class="msg err">尚未設定 GAS 網址（config.js 的 apiUrl），目前只能使用 Demo 模式。</div>') +
-        (mode === 'demo' ? '<button class="ghost" data-reset-local>清除本機 Demo 資料並重新載入</button>' : '')
+          ? '<button class="primary" data-switch="' + (mode === 'demo' ? 'live' : 'demo') + '">' + T('切換到 {mode} 模式', { mode: mode === 'demo' ? 'Live' : 'Demo' }) + '</button>'
+          : '<div class="msg err">' + T('尚未設定 GAS 網址（config.js 的 apiUrl），目前只能使用 Demo 模式。') + '</div>') +
+        (mode === 'demo' ? '<button class="ghost" data-reset-local>' + T('清除本機 Demo 資料並重新載入') + '</button>' : '')
     });
   }
 
@@ -34,7 +33,7 @@
     var logs = Api.logs();
     UI.drawer({
       owner: 'log', title: '🛠 API 紀錄', help: 'transport',
-      body: '<p class="stock">最近 ' + logs.length + ' 次請求（最新在上）。點開可看 request / response JSON。</p>' +
+      body: '<p class="stock">' + T('最近 {n} 次請求（最新在上）。點開可看 request / response JSON。', { n: logs.length }) + '</p>' +
         '<div class="api-log">' + (logs.map(function (l) {
           var req = JSON.parse(JSON.stringify(l.req));
           if (req.password) req.password = '******';
@@ -42,7 +41,7 @@
             '<b>' + esc(l.req.action) + '</b><span class="stock">' + l.ms + 'ms・' + l.mode + '</span></summary>' +
             '<div>Request</div><pre>' + esc(JSON.stringify(req, null, 2)) + '</pre>' +
             '<div>Response</div><pre>' + esc(JSON.stringify(l.res, null, 2)) + '</pre></details>';
-        }).join('') || '<div class="empty">尚無請求</div>') + '</div>'
+        }).join('') || '<div class="empty">' + T('尚無請求') + '</div>') + '</div>'
     });
   }
 
@@ -50,6 +49,16 @@
   function renderGuideBar() {
     if (UI.store('swf_guide_hidden') && !/guide=1/.test(location.search)) return;
     $('guideBar').classList.remove('hidden');
+  }
+
+  // ---------- 語言切換 ----------
+  function renderLang() {
+    var slot = document.createElement('span');
+    slot.className = 'lang-switch';
+    slot.innerHTML = '<button class="top-btn" id="langBtn" title="' + T('切換語言') + '" lang="' + (I18n.lang === 'en' ? 'zh-Hant' : 'en') + '">' +
+      (I18n.lang === 'en' ? '中文' : 'EN') + '</button>' + UI.help('i18n', '多國語系實作');
+    $('guideBtn').parentNode.insertBefore(slot, $('guideBtn'));
+    $('langBtn').addEventListener('click', function () { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); });
   }
 
   function bind() {
@@ -75,6 +84,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    I18n.apply();
+    renderLang();
     renderMode();
     bind();
     renderGuideBar();

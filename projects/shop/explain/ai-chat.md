@@ -13,6 +13,8 @@
 - **Live 模式**：GAS 呼叫 NVIDIA build 的免費模型，API Key 只存在 Script Properties。
 - **Demo 模式**：瀏覽器裡沒有金鑰，改用「規則式模型」。它和 LLM 介面相同（也會回 `tool_calls`），所以工具迴圈與追蹤一樣能看。Live 模式的 LLM 失敗時也用它降級。
 
+客服會依客人使用的語言回覆（見「多國語系」說明）。
+
 ## 流程
 
 ```mermaid

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>海味鮮市｜電商全流程示範</title>
+  <title data-i18n>海味鮮市｜電商全流程示範</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦐</text></svg>">
   <meta name="description" content="海味鮮市：以 Google Apps Script 實作的電商示範，每個功能都附有實作說明與 Java Spring Boot 對照。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,68 +30,68 @@
 
 <header class="top">
   <div class="bar">
-    <a class="brand" href="./">🦐 海味鮮市<small>產地直送・冷凍宅配</small></a>
-    <button class="mode-pill" id="modePill" title="切換 Demo / Live 模式">DEMO 模式</button>
+    <a class="brand" href="./">🦐 <span data-i18n>海味鮮市</span><small data-i18n>產地直送・冷凍宅配</small></a>
+    <button class="mode-pill" id="modePill" title="切換 Demo / Live 模式" data-i18n-attr="title">DEMO 模式</button>
     <div class="spacer"></div>
     <span id="topSlot" class="row" style="gap:8px;flex:none"></span>
-    <button class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
-    <button class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
+    <button class="top-btn" id="logBtn" title="查看每一次 API 請求" data-i18n-attr="title">🛠 API</button>
+    <button class="top-btn" id="guideBtn" title="實作說明總覽" data-i18n-attr="title">📘 <span data-i18n>實作說明</span></button>
     <button class="top-btn" id="cartBtn">🛒 <span class="badge" id="cartCount">0</span></button>
   </div>
 </header>
 
 <div class="guide-bar hidden" id="guideBar">
-  <b>👋 面試官您好</b>
-  <span>這是一個可以實際操作的電商示範。每個功能旁的 <span class="help" style="display:inline-flex">?</span> 會說明實作方式，並附上 Java Spring Boot 的對照寫法。</span>
-  <button data-guide-open>📘 看實作說明總覽</button>
-  <button data-guide-hide>知道了</button>
+  <b data-i18n>👋 面試官您好</b>
+  <span data-i18n-html>這是一個可以實際操作的電商示範。每個功能旁的 <span class="help" style="display:inline-flex">?</span> 會說明實作方式，並附上 Java Spring Boot 的對照寫法。</span>
+  <button data-guide-open data-i18n>📘 看實作說明總覽</button>
+  <button data-guide-hide data-i18n>知道了</button>
 </div>
 
 <section class="hero">
-  <h1>今天想吃什麼海鮮？</h1>
-  <p>從屏東、澎湖、基隆的漁港，到北海道的干貝，急速冷凍後宅配到你家。</p>
+  <h1 data-i18n>今天想吃什麼海鮮？</h1>
+  <p data-i18n>從屏東、澎湖、基隆的漁港，到北海道的干貝，急速冷凍後宅配到你家。</p>
   <ul class="facts">
-    <li><b>NT$1,500</b>以上免運</li>
-    <li><b>−18°C</b>冷凍宅配到府</li>
-    <li><b>右下角</b>問客服，AI 會幫你查庫存</li>
+    <li data-i18n-html><b>NT$1,500</b>以上免運</li>
+    <li data-i18n-html><b>−18°C</b>冷凍宅配到府</li>
+    <li data-i18n-html><b>右下角</b>問客服，AI 會幫你查庫存</li>
   </ul>
 </section>
 
 <div class="tools">
-  <input class="search" id="q" placeholder="搜尋品名、產地，例如：蝦、澎湖…" autocomplete="off">
+  <input class="search" id="q" placeholder="搜尋品名、產地，例如：蝦、澎湖…" data-i18n-attr="placeholder" autocomplete="off">
   <div class="chips" id="chips"></div>
 </div>
 
-<main class="grid" id="grid"><div class="empty">載入中…</div></main>
+<main class="grid" id="grid"><div class="empty" data-i18n>載入中…</div></main>
 
 <footer class="foot" id="footer">
   <div class="foot-in">
     <div>
-      <h4>🦐 海味鮮市</h4>
-      <p>這是一個技術示範專案。前端放在 GitHub Pages，後端是 Google Apps Script，資料存在 Google Sheets。</p>
-      <p><a href="/">← 回到作者首頁</a></p>
+      <h4>🦐 <span data-i18n>海味鮮市</span></h4>
+      <p data-i18n>這是一個技術示範專案。前端放在 GitHub Pages，後端是 Google Apps Script，資料存在 Google Sheets。</p>
+      <p><a href="/" data-i18n>← 回到作者首頁</a></p>
     </div>
     <div>
-      <h4>購物說明</h4>
+      <h4 data-i18n>購物說明</h4>
       <ul>
-        <li>滿 NT$1,500 免運，未滿酌收冷凍運費 NT$160</li>
-        <li>付款：信用卡（模擬金流）、銀行轉帳</li>
-        <li>生鮮商品不適用七天鑑賞期</li>
+        <li data-i18n>滿 NT$1,500 免運，未滿酌收冷凍運費 NT$160</li>
+        <li data-i18n>付款：信用卡（模擬金流）、銀行轉帳</li>
+        <li data-i18n>生鮮商品不適用七天鑑賞期</li>
       </ul>
     </div>
     <div>
-      <h4>示範說明</h4>
+      <h4 data-i18n>示範說明</h4>
       <ul>
-        <li><span class="link" data-help="architecture">整體架構</span></li>
-        <li><span class="link" data-help="demo-mode">Demo 模式</span></li>
-        <li><a href="https://github.com/seawaterfoods/seawaterfoods.github.io/tree/master/projects/shop" target="_blank" rel="noopener">原始碼（GitHub）</a></li>
+        <li><span class="link" data-help="architecture" data-i18n>整體架構</span></li>
+        <li><span class="link" data-help="demo-mode" data-i18n>Demo 模式</span></li>
+        <li><a href="https://github.com/seawaterfoods/seawaterfoods.github.io/tree/master/projects/shop" target="_blank" rel="noopener" data-i18n>原始碼（GitHub）</a></li>
       </ul>
     </div>
     <div id="footSlot"></div>
   </div>
   <div class="foot-bottom">
-    <span>© 海味鮮市・技術示範專案</span>
-    <span>店家、商品與訂單皆為虛構，不會實際出貨或收款。</span>
+    <span data-i18n>© 海味鮮市・技術示範專案</span>
+    <span data-i18n>店家、商品與訂單皆為虛構，不會實際出貨或收款。</span>
   </div>
 </footer>
 
@@ -100,7 +100,7 @@
 <div class="modal help-modal" id="helpModal"></div>
 
 <aside class="drawer" id="drawer" aria-live="polite">
-  <div class="drawer-h"><h2 id="drawerTitle"></h2><span id="drawerHelp"></span><span class="grow"></span><button class="x" id="drawerClose" aria-label="關閉">×</button></div>
+  <div class="drawer-h"><h2 id="drawerTitle"></h2><span id="drawerHelp"></span><span class="grow"></span><button class="x" id="drawerClose" aria-label="關閉" data-i18n-attr="aria-label">×</button></div>
   <div class="drawer-b" id="drawerBody"></div>
   <div class="drawer-f" id="drawerFoot"></div>
 </aside>
@@ -127,6 +127,8 @@
 <script src="backend/core/service.js"></script>
 
 <!-- 前端 -->
+<script src="js/i18n.js"></script>
+<script src="js/i18n-en.js"></script>
 <script src="js/demo-backend.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ui-core.js"></script>

@@ -123,6 +123,14 @@ Each explainer contains, as `##` sections that become tabs:
 
 When a feature changes, update its explainer so the code snippets stay in sync. New features need a new topic plus an `.md` file.
 
+### Internationalization (繁中 / English)
+
+- `js/i18n.js` + `js/i18n-en.js`: the Chinese source string is the key. Wrap UI text in `T('中文', {vars})`; static HTML uses `data-i18n`, `data-i18n-html`, `data-i18n-attr`. Missing keys fall back to Chinese.
+- Backend messages stay Chinese; `i18n-en.js` patterns rewrite messages with variables. Data values (order status, payment) stay Chinese and are translated only for display.
+- English for sample products and FAQ lives in `ShopSeed.en` (seed.js), shared by the frontend and the rule-based chat model.
+- Chat: the frontend sends `lang`; `chat.js` picks the reply language per message (Chinese characters → zh, else UI language, Telegram → by letters). Canned messages are in `MSG`.
+- Explainers have English versions in `explain/en/<topic>.md`. When adding UI text or an explainer, run `node tools/check-i18n.mjs`.
+
 ### Secrets and deployment
 
 - Secrets (`JWT_SECRET`, `NVIDIA_API_KEY`, `TELEGRAM_BOT_TOKEN`, …) live only in GAS Script Properties.

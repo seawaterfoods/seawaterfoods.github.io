@@ -27,7 +27,7 @@ var UI = (function () {
 
   function toast(text, ms) {
     var t = $('toast');
-    t.textContent = text;
+    t.textContent = T(text);
     t.style.display = 'block';
     clearTimeout(toast._t);
     toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 2000);
@@ -39,14 +39,14 @@ var UI = (function () {
 
   // ---------- 說明按鈕 ----------
   function help(topic, title) {
-    return '<button type="button" class="help" data-help="' + topic + '" title="' + esc(title || '實作說明') + '" aria-label="實作說明">?</button>';
+    return '<button type="button" class="help" data-help="' + topic + '" title="' + esc(T(title || '實作說明')) + '" aria-label="' + esc(T('實作說明')) + '">?</button>';
   }
 
   // ---------- 抽屜（購物車、登入、查訂單共用一個） ----------
   var drawerOwner = null;
   function drawer(opt) {
     drawerOwner = opt.owner || null;
-    $('drawerTitle').textContent = opt.title || '';
+    $('drawerTitle').textContent = T(opt.title || '');
     $('drawerHelp').innerHTML = opt.help ? help(opt.help) : '';
     $('drawerBody').innerHTML = opt.body || '';
     $('drawerFoot').innerHTML = opt.foot || '';
@@ -70,7 +70,7 @@ var UI = (function () {
   function busy(btn, promise, loadingText) {
     var text = btn.textContent;
     btn.disabled = true;
-    btn.textContent = loadingText || '處理中…';
+    btn.textContent = T(loadingText || '處理中…');
     return promise.then(function (r) {
       btn.disabled = false; btn.textContent = text; return r;
     }, function (e) {
@@ -78,7 +78,7 @@ var UI = (function () {
     });
   }
 
-  function errorHtml(e) { return '<div class="msg err">' + esc(e.message || e) + '</div>'; }
+  function errorHtml(e) { return '<div class="msg err">' + esc(T(e.message || e)) + '</div>'; }
 
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
 

@@ -13,22 +13,22 @@ var Orders = (function () {
     var canCancel = o.status === '待付款' && !opt.admin;
     return '<div class="order-card" data-order="' + esc(o.order_id) + '">' +
       '<div class="head"><b>' + esc(o.order_id) + '</b>' +
-      '<span><span class="status s-' + esc(o.status) + '">' + esc(o.status) + '</span> ' + UI.help('order-state', '訂單狀態機') + '</span></div>' +
-      '<div class="stock">' + esc(o.created_at) + '・' + esc(o.payment) + '・' + esc(o.customer_name) + ' ' + esc(o.phone) + '</div>' +
+      '<span><span class="status s-' + esc(o.status) + '">' + esc(T(o.status)) + '</span> ' + UI.help('order-state', '訂單狀態機') + '</span></div>' +
+      '<div class="stock">' + esc(o.created_at) + '・' + esc(T(o.payment)) + '・' + esc(o.customer_name) + ' ' + esc(o.phone) + '</div>' +
       (o.address ? '<div class="stock">' + esc(o.address) + '</div>' : '') +
       '<ul>' + o.items.map(function (i) {
-        return '<li>' + esc(i.name) + ' × ' + i.qty + '　' + UI.money(i.amount) + '</li>';
+        return '<li>' + esc(I18n.productName(i.name)) + ' × ' + i.qty + '　' + UI.money(i.amount) + '</li>';
       }).join('') + '</ul>' +
-      '<div class="sum"><span>運費</span><span>' + UI.money(o.shipping) + '</span></div>' +
-      '<div class="sum total"><span>合計</span><span>' + UI.money(o.total) + '</span></div>' +
+      '<div class="sum"><span>' + T('運費') + '</span><span>' + UI.money(o.shipping) + '</span></div>' +
+      '<div class="sum total"><span>' + T('合計') + '</span><span>' + UI.money(o.total) + '</span></div>' +
       (o.history && o.history.length ? '<ol class="timeline">' + o.history.map(function (h) {
-        return '<li>' + esc(h.at) + '　' + esc(h.status) + '（' + esc(h.by) + (h.note ? '：' + esc(h.note) : '') + '）</li>';
+        return '<li>' + esc(h.at) + '　' + esc(T(h.status)) + '（' + esc(T(h.by)) + (h.note ? '：' + esc(T(h.note)) : '') + '）</li>';
       }).join('') + '</ol>' : '') +
       (o.status === '待付款' && o.payment === '轉帳' && !opt.admin
-        ? '<div class="msg info">請轉帳至 海味銀行（999）0000-1234-5678，管理員確認入帳後會改為「已付款」。（示範用，請勿真的轉帳）</div>' : '') +
+        ? '<div class="msg info">' + T('請轉帳至 海味銀行（999）0000-1234-5678，管理員確認入帳後會改為「已付款」。（示範用，請勿真的轉帳）') + '</div>' : '') +
       ((canPay || canCancel) ? '<div class="row" style="margin-top:8px">' +
-        (canPay ? '<button class="small-btn go" data-pay="' + esc(o.order_id) + '">💳 前往付款</button>' : '') +
-        (canCancel ? '<button class="small-btn danger" data-cancel="' + esc(o.order_id) + '">取消訂單</button>' : '') +
+        (canPay ? '<button class="small-btn go" data-pay="' + esc(o.order_id) + '">💳 ' + T('前往付款') + '</button>' : '') +
+        (canCancel ? '<button class="small-btn danger" data-cancel="' + esc(o.order_id) + '">' + T('取消訂單') + '</button>' : '') +
         '</div>' : '') +
       (opt.extra || '') +
       '</div>';
@@ -41,11 +41,11 @@ var Orders = (function () {
     UI.drawer({
       owner: 'lookup', title: '查詢訂單', help: 'order-lookup',
       body:
-        (u ? '<div id="myOrders"><p class="stock">讀取我的訂單…</p></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">' : '') +
-        '<b>以訂單編號查詢</b>' +
-        '<label class="f">訂單編號</label><input class="field" id="lkId" placeholder="SW2026…" value="' + esc(lastLookup ? lastLookup.order_id : '') + '">' +
-        '<label class="f">下單時填寫的手機</label><input class="field" id="lkPhone" placeholder="09xxxxxxxx" inputmode="tel" value="' + esc(lastLookup ? lastLookup.phone : saved.phone || '') + '">' +
-        '<button class="primary" id="lkBtn">查詢</button><div id="lkResult"></div>'
+        (u ? '<div id="myOrders"><p class="stock">' + T('讀取我的訂單…') + '</p></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">' : '') +
+        '<b>' + T('以訂單編號查詢') + '</b>' +
+        '<label class="f">' + T('訂單編號') + '</label><input class="field" id="lkId" placeholder="SW2026…" value="' + esc(lastLookup ? lastLookup.order_id : '') + '">' +
+        '<label class="f">' + T('下單時填寫的手機') + '</label><input class="field" id="lkPhone" placeholder="09xxxxxxxx" inputmode="tel" value="' + esc(lastLookup ? lastLookup.phone : saved.phone || '') + '">' +
+        '<button class="primary" id="lkBtn">' + T('查詢') + '</button><div id="lkResult"></div>'
     });
     if (u) loadMine();
   }
@@ -53,7 +53,7 @@ var Orders = (function () {
   function loadMine() {
     Api.call('myOrders').then(function (r) {
       if (!$('myOrders')) return;
-      $('myOrders').innerHTML = '<b>我的訂單</b>' + (r.orders.length ? r.orders.map(function (o) { return card(o); }).join('') : '<p class="stock">還沒有訂單</p>');
+      $('myOrders').innerHTML = '<b>' + T('我的訂單') + '</b>' + (r.orders.length ? r.orders.map(function (o) { return card(o); }).join('') : '<p class="stock">' + T('還沒有訂單') + '</p>');
     }).catch(function (e) { if ($('myOrders')) $('myOrders').innerHTML = UI.errorHtml(e); });
   }
 
@@ -68,7 +68,7 @@ var Orders = (function () {
   }
 
   function cancel(orderId, btn) {
-    if (!confirm('確定要取消訂單 ' + orderId + '？')) return;
+    if (!confirm(T('確定要取消訂單 {id}？', { id: orderId }))) return;
     var data = { order_id: orderId };
     if (!UI.state.user && lastLookup && lastLookup.order_id === orderId) data.phone = lastLookup.phone;
     var buyer = UI.store('swf_buyer');
@@ -90,7 +90,7 @@ var Orders = (function () {
     var btn = document.createElement('button');
     btn.className = 'top-btn';
     btn.id = 'lookupBtn';
-    btn.textContent = '🔎 查訂單';
+    btn.textContent = '🔎 ' + T('查訂單');
     $('logBtn').parentNode.insertBefore(btn, $('logBtn'));
     btn.addEventListener('click', openLookup);
 

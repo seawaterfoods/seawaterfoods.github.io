@@ -201,4 +201,29 @@ export default (test, { createTestService, assert }) => {
     assert.equal(call('adminChatSessions', { token: member }).code, 'FORBIDDEN');
     assert.equal(call('adminTraces', { token: member }).code, 'FORBIDDEN');
   });
+  // ---------- 多國語系 ----------
+  test('i18n：英文介面的規則式模型用英文回答，商品名稱換成英文', () => {
+    const { call } = createTestService();
+    const W = 'visitor-en-0001';
+    assert.match(last(call('chat', { visitorId: W, message: 'How much is shipping?', lang: 'en' })).content, /NT\$1,500 ship free/);
+    const r = last(call('chat', { visitorId: W, message: 'Do you have scallops?', lang: 'en' }));
+    assert.match(r.content, /Sashimi-grade Hokkaido scallops.*NT\$1880/);
+    assert.match(last(call('chat', { visitorId: W, message: '/human', lang: 'en' })).content, /human agent/);
+    assert.match(last(call('chat', { visitorId: W, message: '/ai', lang: 'en' })).content, /Xiaohai/);
+  });
+
+  test('i18n：有中文字就用中文；Telegram 沒有介面語言時，英文訊息用英文回', () => {
+    const { call, service } = createTestService();
+    assert.match(last(call('chat', { visitorId: 'visitor-en-0002', message: '運費怎麼算？', lang: 'en' })).content, /1,500 免運/);
+    const r = service.handle({ action: 'chat', visitorId: 'tg_123456789', name: 'Amy', message: 'hello' }, { trusted: true, channel: 'telegram' });
+    assert.match(last(r).content, /^Hi!/);
+  });
+
+  test('i18n：英文客人的 system prompt 要求用英文回覆，LLM 失敗時降級的規則式模型也用英文', () => {
+    const { llm, calls } = scripted(new Error('down'), new Error('down'));
+    const { call } = createTestService({ llm });
+    call('chat', { visitorId: 'visitor-en-0003', message: 'Any recommendations?', lang: 'en' });
+    assert.match(calls[0].messages[0].content, /英文回覆/);
+    assert.match(last(call('chat', { visitorId: 'visitor-en-0003', message: 'How much is shipping?', lang: 'en' })).content, /ship free/);
+  });
 };

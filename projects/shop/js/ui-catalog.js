@@ -8,14 +8,15 @@ var Catalog = (function () {
 
   function load() {
     return Api.call('shopInfo').then(function (r) {
-      state.products = r.products;
-      state.categories = r.categories;
+      // 顯示用翻譯副本：送給後端的只有商品 ID，所以前端可以直接換成英文
+      state.products = r.products.map(I18n.product);
+      state.categories = r.categories.map(function (c) { return T(c); });
       state.shipping = r.shipping;
       renderChips();
       render();
       UI.emit('products:loaded');
     }).catch(function (e) {
-      $('grid').innerHTML = '<div class="empty">載入失敗：' + esc(e.message) + '</div>';
+      $('grid').innerHTML = '<div class="empty">' + esc(T('載入失敗：{msg}', { msg: T(e.message) })) + '</div>';
     });
   }
 
@@ -26,14 +27,14 @@ var Catalog = (function () {
 
   function renderChips() {
     $('chips').innerHTML = [''].concat(state.categories).map(function (c) {
-      return '<button class="chip' + (c === currentCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (esc(c) || '全部') + '</button>';
+      return '<button class="chip' + (c === currentCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (esc(c) || T('全部')) + '</button>';
     }).join('') + UI.help('products', '商品瀏覽與搜尋的實作');
   }
 
   function stockHtml(p) {
-    if (p.stock <= 0) return '<span class="stock low">缺貨中</span>';
-    if (p.stock <= 5) return '<span class="stock low">僅剩 ' + p.stock + ' 件</span>';
-    return '<span class="stock">現貨 ' + p.stock + ' 件</span>';
+    if (p.stock <= 0) return '<span class="stock low">' + T('缺貨中') + '</span>';
+    if (p.stock <= 5) return '<span class="stock low">' + T('僅剩 {n} 件', { n: p.stock }) + '</span>';
+    return '<span class="stock">' + T('現貨 {n} 件', { n: p.stock }) + '</span>';
   }
 
   function picHtml(p, cls) {
@@ -48,7 +49,7 @@ var Catalog = (function () {
       return !q || (p.name + p.category + p.origin + p.description).toLowerCase().indexOf(q) >= 0;
     });
     if (!list.length) {
-      $('grid').innerHTML = '<div class="empty">找不到符合的商品，試試問問右下角的客服？</div>';
+      $('grid').innerHTML = '<div class="empty">' + T('找不到符合的商品，試試問問右下角的客服？') + '</div>';
       return;
     }
     $('grid').innerHTML = list.map(function (p) {
@@ -56,7 +57,7 @@ var Catalog = (function () {
         '<div class="meta"><h3 data-detail="' + esc(p.id) + '">' + esc(p.name) + '</h3>' +
         '<span class="unit">' + esc(p.unit) + '・' + esc(p.category) + '</span>' + stockHtml(p) +
         '<div class="price-row"><span class="price">' + UI.money(p.price) + '</span>' +
-        '<button class="add" data-add="' + esc(p.id) + '"' + (p.stock <= 0 ? ' disabled' : '') + '>加入</button></div>' +
+        '<button class="add" data-add="' + esc(p.id) + '"' + (p.stock <= 0 ? ' disabled' : '') + '>' + T('加入') + '</button></div>' +
         '</div></article>';
     }).join('');
   }
@@ -68,12 +69,12 @@ var Catalog = (function () {
       '<div class="modal-body"><div class="row" style="justify-content:flex-end;margin-bottom:-10px"><button class="x" data-close-detail>×</button></div>' +
       '<div class="detail">' + picHtml(p) +
       '<div class="desc"><h3>' + esc(p.name) + '</h3>' +
-      '<div class="stock">' + esc(p.unit) + '・' + esc(p.category) + '・產地 ' + esc(p.origin) + '</div>' +
+      '<div class="stock">' + esc(p.unit) + '・' + esc(p.category) + '・' + T('產地') + ' ' + esc(p.origin) + '</div>' +
       '<p>' + esc(p.description) + '</p>' + stockHtml(p) +
       '<div class="price" style="margin-top:8px">' + UI.money(p.price) + '</div>' +
       '<button class="primary" data-add="' + esc(p.id) + '" data-then-close' + (p.stock <= 0 ? ' disabled' : '') + '>' +
-      (p.stock <= 0 ? '缺貨中' : '加入購物車') + '</button>' +
-      '<button class="ghost hidden" data-ask="' + esc(p.name) + '" id="askBtn">💬 問客服這項商品</button>' +
+      (p.stock <= 0 ? T('缺貨中') : T('加入購物車')) + '</button>' +
+      '<button class="ghost hidden" data-ask="' + esc(p.name) + '" id="askBtn">💬 ' + T('問客服這項商品') + '</button>' +
       '</div></div></div>');
     if (window.Chat) $('askBtn').classList.remove('hidden');
   }
@@ -98,7 +99,7 @@ var Catalog = (function () {
         return;
       }
       var ask = e.target.closest('[data-ask]');
-      if (ask && window.Chat) { UI.closeAll(); Chat.ask('想多了解「' + ask.getAttribute('data-ask') + '」'); }
+      if (ask && window.Chat) { UI.closeAll(); Chat.ask(T('想多了解「{name}」', { name: ask.getAttribute('data-ask') })); }
     });
   }
 

@@ -21,6 +21,7 @@ var Help = (function () {
     { id: 'architecture', group: '基礎架構', title: '整體架構：單一入口 API 與分層', hint: '先看這篇，掌握全貌' },
     { id: 'transport', group: '基礎架構', title: '前端如何跨網域呼叫 GAS', hint: '點右上角 🛠 看每一次 API 請求' },
     { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份 Service 換掉 Repository', hint: '點右上角模式標籤' },
+    { id: 'i18n', group: '基礎架構', title: '多國語系（繁中 / English）', hint: '右上角 EN／中文 切換' },
     { id: 'products', group: '購物流程', title: '商品瀏覽、搜尋與分類', hint: '搜尋「蝦」或點分類' },
     { id: 'cart', group: '購物流程', title: '購物車與運費計算', hint: '加入商品後打開購物車' },
     { id: 'checkout', group: '購物流程', title: '下單：防超賣與冪等', hint: '結帳後展開「再送一次」' },
@@ -63,7 +64,10 @@ var Help = (function () {
 
   function load(id) {
     if (cache[id]) return Promise.resolve(cache[id]);
-    return Site.fetchText('explain/' + id + '.md').then(function (md) {
+    // 英文模式先讀 explain/en/，還沒翻譯的主題退回中文版
+    var zh = function () { return Site.fetchText('explain/' + id + '.md'); };
+    var src = I18n.lang === 'en' ? Site.fetchText('explain/en/' + id + '.md').catch(zh) : zh();
+    return src.then(function (md) {
       cache[id] = parse(md);
       return cache[id];
     });
@@ -71,7 +75,7 @@ var Help = (function () {
 
   function open(id, tabName) {
     var el = UI.$('helpModal');
-    UI.modal('helpModal', '<div class="modal-h"><div class="row"><h2>載入中…</h2>' +
+    UI.modal('helpModal', '<div class="modal-h"><div class="row"><h2>' + T('載入中…') + '</h2>' +
       '<button class="x" data-close>×</button></div></div>');
     load(id).then(function (doc) {
       currentDoc = doc;
@@ -80,16 +84,16 @@ var Help = (function () {
       var prev = TOPICS[idx - 1], next = TOPICS[idx + 1];
       el.innerHTML =
         '<div class="modal-h">' +
-        '<div class="row"><h2>' + UI.esc(doc.title || t.title) + '</h2><button class="x" data-close aria-label="關閉">×</button></div>' +
+        '<div class="row"><h2>' + UI.esc(doc.title || T(t.title)) + '</h2><button class="x" data-close aria-label="' + T('關閉') + '">×</button></div>' +
         (doc.intro ? '<div class="intro markdown" id="helpIntro"></div>' : '') +
         '<div class="tabs" id="helpTabs">' + doc.sections.map(function (s, i) {
           return '<button data-tab="' + i + '">' + UI.esc(s.name) + '</button>';
         }).join('') + '</div></div>' +
         '<div id="helpBody"></div>' +
         '<div class="row" style="padding:0 20px 20px;gap:8px;flex-wrap:wrap">' +
-        (prev ? '<button class="small-btn" data-topic="' + prev.id + '">← ' + UI.esc(prev.title) + '</button>' : '<span></span>') +
-        '<button class="small-btn" data-guide>📘 全部說明</button>' +
-        (next ? '<button class="small-btn" data-topic="' + next.id + '">' + UI.esc(next.title) + ' →</button>' : '<span></span>') +
+        (prev ? '<button class="small-btn" data-topic="' + prev.id + '">← ' + UI.esc(T(prev.title)) + '</button>' : '<span></span>') +
+        '<button class="small-btn" data-guide>📘 ' + T('全部說明') + '</button>' +
+        (next ? '<button class="small-btn" data-topic="' + next.id + '">' + UI.esc(T(next.title)) + ' →</button>' : '<span></span>') +
         '</div>';
       if (doc.intro) Site.renderMarkdown(doc.intro, UI.$('helpIntro'));
       var start = 0;
@@ -97,7 +101,7 @@ var Help = (function () {
       showTab(doc, start);
       el.scrollTop = 0;
     }).catch(function (e) {
-      el.innerHTML = '<div class="modal-h"><div class="row"><h2>' + UI.esc(topic(id).title) + '</h2>' +
+      el.innerHTML = '<div class="modal-h"><div class="row"><h2>' + UI.esc(T(topic(id).title)) + '</h2>' +
         '<button class="x" data-close>×</button></div></div><div class="modal-body">' + UI.errorHtml(e) + '</div>';
     });
   }
@@ -123,14 +127,13 @@ var Help = (function () {
     });
     var n = 0;
     UI.modal('helpModal',
-      '<div class="modal-h"><div class="row"><h2>📘 實作說明總覽（面試導覽）</h2><button class="x" data-close>×</button></div>' +
-      '<p class="intro">每個功能旁的 <span class="help" style="display:inline-flex">?</span> 都能打開對應說明。' +
-      '每篇都有流程圖、本站實作、Java 21 + Spring Boot 3 對照與面試重點。建議依序閱讀：</p></div>' +
+      '<div class="modal-h"><div class="row"><h2>📘 ' + T('實作說明總覽（面試導覽）') + '</h2><button class="x" data-close>×</button></div>' +
+      '<p class="intro">' + T('每個功能旁的 <span class="help" style="display:inline-flex">?</span> 都能打開對應說明。每篇都有流程圖、本站實作、Java 21 + Spring Boot 3 對照與面試重點。建議依序閱讀：') + '</p></div>' +
       '<div class="guide-list">' + groups.map(function (g) {
-        return '<h3>' + UI.esc(g.name) + '</h3><ol start="' + (n + 1) + '">' + g.items.map(function (t) {
+        return '<h3>' + UI.esc(T(g.name)) + '</h3><ol start="' + (n + 1) + '">' + g.items.map(function (t) {
           n++;
-          return '<li><button data-topic="' + t.id + '">' + UI.esc(t.title) + '</button>' +
-            (t.hint ? ' <span>— ' + UI.esc(t.hint) + '</span>' : '') + '</li>';
+          return '<li><button data-topic="' + t.id + '">' + UI.esc(T(t.title)) + '</button>' +
+            (t.hint ? ' <span>— ' + UI.esc(T(t.hint)) + '</span>' : '') + '</li>';
         }).join('') + '</ol>';
       }).join('') + '</div>');
   }

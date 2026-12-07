@@ -27,16 +27,16 @@ var Cart = (function () {
   function add(id) {
     var p = Catalog.byId(id);
     if (!p) return;
-    if ((cart[id] || 0) + 1 > p.stock) return UI.toast('庫存只剩 ' + p.stock + ' 件');
+    if ((cart[id] || 0) + 1 > p.stock) return UI.toast(T('庫存只剩 {n} 件', { n: p.stock }));
     cart[id] = (cart[id] || 0) + 1;
     save();
-    UI.toast('已加入「' + p.name + '」');
+    UI.toast(T('已加入「{name}」', { name: p.name }));
     if (UI.drawerIs('cart')) open();
   }
 
   function changeQty(id, d) {
     var p = Catalog.byId(id), n = (cart[id] || 0) + d;
-    if (p && n > p.stock) return UI.toast('庫存只剩 ' + p.stock + ' 件');
+    if (p && n > p.stock) return UI.toast(T('庫存只剩 {n} 件', { n: p.stock }));
     if (n <= 0) delete cart[id]; else cart[id] = n;
     save();
     open();
@@ -61,7 +61,7 @@ var Cart = (function () {
   function open() {
     var list = items();
     if (!list.length) {
-      UI.drawer({ owner: 'cart', title: '購物車', help: 'cart', body: '<div class="empty">購物車是空的，去挑點海鮮吧 🦐</div>' });
+      UI.drawer({ owner: 'cart', title: '購物車', help: 'cart', body: '<div class="empty">' + T('購物車是空的，去挑點海鮮吧 🦐') + '</div>' });
       return;
     }
     var t = totals(), ship = UI.state.shipping;
@@ -75,12 +75,12 @@ var Cart = (function () {
           '<div class="qty"><button data-qty="' + esc(p.id) + '" data-d="-1">−</button>' + it.qty +
           '<button data-qty="' + esc(p.id) + '" data-d="1">＋</button></div></div>';
       }).join('') +
-        (gap > 0 ? '<div class="msg info">再買 ' + UI.money(gap) + ' 就免運（冷凍宅配 ' + UI.money(ship.fee) + '）</div>' : '<div class="msg ok">已達免運門檻 🎉</div>'),
+        (gap > 0 ? '<div class="msg info">' + T('再買 {gap} 就免運（冷凍宅配 {fee}）', { gap: UI.money(gap), fee: UI.money(ship.fee) }) + '</div>' : '<div class="msg ok">' + T('已達免運門檻 🎉') + '</div>'),
       foot:
-        '<div class="sum"><span>小計</span><span>' + UI.money(t.sub) + '</span></div>' +
-        '<div class="sum"><span>運費</span><span>' + UI.money(t.ship) + '</span></div>' +
-        '<div class="sum total"><span>合計</span><span>' + UI.money(t.total) + '</span></div>' +
-        (window.Checkout ? '<button class="primary" data-checkout>前往結帳</button>' : '')
+        '<div class="sum"><span>' + T('小計') + '</span><span>' + UI.money(t.sub) + '</span></div>' +
+        '<div class="sum"><span>' + T('運費') + '</span><span>' + UI.money(t.ship) + '</span></div>' +
+        '<div class="sum total"><span>' + T('合計') + '</span><span>' + UI.money(t.total) + '</span></div>' +
+        (window.Checkout ? '<button class="primary" data-checkout>' + T('前往結帳') + '</button>' : '')
     });
   }
 

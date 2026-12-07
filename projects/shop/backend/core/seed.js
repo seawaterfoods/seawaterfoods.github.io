@@ -43,5 +43,43 @@ var ShopSeed = {
   accounts: [
     { id: 'U-ADMIN', email: 'admin@seawater.example', name: '店長小海', phone: '0900000001', role: 'admin', password: 'admin1234' },
     { id: 'U-DEMO', email: 'member@seawater.example', name: '示範會員', phone: '0912345678', role: 'member', password: 'member1234' }
-  ]
+  ],
+
+  /** 英文版（多國語系）：前端商品顯示與 AI 客服的英文回覆共用。資料表仍只存中文 */
+  en: {
+    products: {
+      P001: { name: 'Taiwan white shrimp (large)', unit: '600 g / box', origin: 'Pingtung',
+        description: 'Flash-frozen at the source, about 30–35 per box. Great salt-grilled, blanched, or scrambled with eggs.' },
+      P002: { name: 'Frozen-alive tiger prawns', unit: '500 g / box', origin: 'Yunlin',
+        description: 'Thin shells and springy meat. Perfect for pepper shrimp or steamed in rice wine. Cook within 24 hours of thawing.' },
+      P003: { name: 'Sashimi-grade Hokkaido scallops', unit: '1 kg / box', origin: 'Hokkaido, Japan',
+        description: 'Size L, about 26–30 per box. Thaw in the fridge and eat raw, or sear 30 seconds per side.' },
+      P004: { name: 'Hualien clams in shell', unit: '1 kg / bag', origin: 'Hualien',
+        description: 'Already purged of sand. Easy for soup or stir-fried with basil.' },
+      P005: { name: 'Norwegian salmon steak', unit: '350 g / piece', origin: 'Norway',
+        description: 'Thick center cut with even marbling. Pan-fry 3 minutes per side.' },
+      P006: { name: 'Lightly salted Norwegian mackerel', unit: '2 fillets / pack', origin: 'Norway',
+        description: 'Lightly salted at low temperature. Ready in 12 minutes in an air fryer at 180°C.' },
+      P007: { name: 'Boneless milkfish belly', unit: '180 g / piece', origin: 'Tainan',
+        description: 'Deboned by hand. Great in congee or pan-fried until the skin crisps.' },
+      P008: { name: 'Wild Penghu squid', unit: '2 squid / pack', origin: 'Penghu',
+        description: 'Frozen on board the night it was caught. Delicious braised in three-cup sauce or blanched with five-flavor dip.' },
+      P009: { name: 'Bigfin reef squid rings', unit: '300 g / pack', origin: 'Taiwan',
+        description: 'Cut into rings and cleaned, ready for the pan. Out of stock now; try the Penghu squid.' },
+      P010: { name: 'Handmade cuttlefish balls', unit: '600 g / pack', origin: 'Keelung',
+        description: 'Packed with cuttlefish, with real chunks in every bite. Great in hot pot or deep-fried.' },
+      P011: { name: 'Bite-size mullet roe', unit: '150 g / box', origin: 'Yunlin',
+        description: 'Already roasted and sliced. Thaw and eat. A great gift or treat.' },
+      P012: { name: 'Seafood hot pot set', unit: 'about 1.5 kg / set', origin: 'Various',
+        description: 'White shrimp, clams, squid, salmon and cuttlefish balls in one box. Serves 2–4.' }
+    },
+    faq: {
+      F01: 'Frozen delivery is NT$160, and orders over NT$1,500 ship free.',
+      F02: 'Credit card (online; on this demo site use the test card 4242 4242 4242 4242) or bank transfer (within 3 days of ordering).',
+      F03: 'Orders ship 1–2 business days after payment, and frozen delivery takes 1–2 days. A specific delivery date has to be confirmed by a human agent.',
+      F04: 'Put it in the freezer as soon as it arrives. To thaw, move it to the fridge the night before. Don’t refreeze after thawing.',
+      F05: 'Fresh food isn’t covered by the 7-day return period. If something arrives damaged, take photos within 24 hours and a human agent will help.',
+      F06: 'The AI agent is available 24/7. Human agents work Monday to Friday, 10:00–18:00.'
+    }
+  }
 };

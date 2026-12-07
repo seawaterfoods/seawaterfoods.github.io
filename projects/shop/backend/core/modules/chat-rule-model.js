@@ -4,6 +4,7 @@
  * Live 模式的 LLM 失敗時也用它降級。
  *
  * 能力有限：用關鍵字決定要呼叫哪個工具，再把工具結果套模板回答。不會代客下單（需要多輪收集資料）。
+ * 多國語系：opt.lang === 'en' 時改用英文關鍵字與英文模板；示範商品的英文取自 ShopSeed.en。
  *
  * Java 對照：實作同一個 ChatModel 介面的 Stub / Fake，測試與降級時注入（Strategy 模式）
  */
@@ -26,7 +27,43 @@ ShopModules.push(function (ctx) {
     '已取消': '有疑問可以輸入 /human 聯繫客服人員。'
   };
 
-  function faq(id) {
+  // ---------- 英文 ----------
+  var EN = {
+    human: /\b(human|person|agent|real (person|people)|complain|complaint|refund|return|damaged|broken|not fresh|deliver(y)? (on|date))\b/i,
+    myOrders: /\bmy orders?\b|order history/i,
+    recommend: /recommend|best ?sell|popular|what do you (have|sell)|products?|gift|suggest/i,
+    order: /\border\b|look ?up|track/i,
+    hello: /^(hi|hello|hey)\b/i,
+    faq: [[/shipping|delivery fee|postage/i, 'F01'], [/pay|card|transfer/i, 'F02'], [/ship|arrive|deliver|how long|how many days/i, 'F03'],
+      [/store|keep|freez|thaw|defrost/i, 'F04'], [/hours|open|working time/i, 'F06']],
+    // 英文關鍵字 → 資料表裡的中文關鍵字（search_products 比對中文品名、產地、分類）
+    keywords: [[/shrimp|prawn/i, '蝦'], [/scallop/i, '干貝'], [/clam/i, '蛤蜊'], [/salmon/i, '鮭魚'], [/mackerel/i, '鯖魚'],
+      [/milkfish/i, '虱目魚'], [/squid|calamari/i, '頭足類'], [/cuttlefish/i, '花枝'], [/roe|mullet/i, '烏魚子'],
+      [/hot ?pot/i, '火鍋'], [/shellfish/i, '蝦蟹貝'], [/penghu/i, '澎湖'], [/norw/i, '挪威'], [/hokkaido|japan/i, '北海道'],
+      [/keelung/i, '基隆'], [/fish/i, '魚類']],
+    status: { '待付款': 'awaiting payment', '已付款': 'paid', '已出貨': 'shipped', '已完成': 'completed', '已取消': 'cancelled' },
+    tips: {
+      '待付款': 'For card payments, finish paying under "Find order"; bank transfers are due within 3 days.',
+      '已付款': 'We ship within 1–2 business days.',
+      '已出貨': 'Frozen delivery usually takes 1–2 days, so keep an eye out.',
+      '已完成': 'Thanks for your order!',
+      '已取消': 'Type /human if you have any questions.'
+    }
+  };
+  function seedEn() { return (typeof ShopSeed !== 'undefined' && ShopSeed.en) || { products: {}, faq: {} }; }
+  /** 示範商品轉英文（品名仍是原始中文才換，管理員改過就保留原文） */
+  function enProduct(p) {
+    var seed = typeof ShopSeed !== 'undefined' ? ShopSeed.products.filter(function (x) { return x.id === p.product_id || x.id === p.id; })[0] : null;
+    var e = seed && seed.name === p.name && seedEn().products[seed.id];
+    return e ? Object.assign({}, p, { name: e.name, unit: e.unit, origin: e.origin, description: e.description }) : p;
+  }
+  function enName(zh) {
+    var seed = typeof ShopSeed !== 'undefined' ? ShopSeed.products.filter(function (x) { return x.name === zh; })[0] : null;
+    return seed && seedEn().products[seed.id] ? seedEn().products[seed.id].name : zh;
+  }
+
+  function faq(id, lang) {
+    if (lang === 'en' && seedEn().faq[id]) return seedEn().faq[id];
     var f = ctx.find('faq', 'id', id);
     return f ? f.answer : null;
   }
@@ -49,7 +86,30 @@ ShopModules.push(function (ctx) {
     return best;
   }
 
-  function decide(text) {
+  function decideEn(text) {
+    if (EN.human.test(text)) return call('request_human', { reason: text.slice(0, 60) });
+    var id = ORDER_ID.exec(text);
+    if (id) {
+      var phone = PHONE.exec(text);
+      return call('lookup_order', phone ? { order_id: id[0].toUpperCase(), phone: phone[0].replace(/-/g, '') } : { order_id: id[0].toUpperCase() });
+    }
+    if (EN.myOrders.test(text)) return call('list_my_orders', {});
+    for (var i = 0; i < EN.faq.length; i++) {
+      if (EN.faq[i][0].test(text) && faq(EN.faq[i][1], 'en')) return say(faq(EN.faq[i][1], 'en'));
+    }
+    for (var k = 0; k < EN.keywords.length; k++) {
+      if (EN.keywords[k][0].test(text)) return call('search_products', { keyword: EN.keywords[k][1] });
+    }
+    var kw = productKeyword(text);   // 客人在英文介面打中文品名
+    if (kw) return call('search_products', { keyword: kw });
+    if (EN.recommend.test(text)) return call('search_products', {});
+    if (EN.order.test(text)) return say('Send me the order number and the mobile used for the order, e.g. "SW20260101ABCD 0912345678".');
+    if (EN.hello.test(text)) return say('Hi! I can find products, check prices and stock, look up orders, and answer questions about shipping, payment, delivery and storage.');
+    return say('I’m not sure about that one. Ask me about products, shipping, payment, delivery or storage, or type /human to reach a person.');
+  }
+
+  function decide(text, lang) {
+    if (lang === 'en') return decideEn(text);
     if (HUMAN.test(text)) return call('request_human', { reason: text.slice(0, 60) });
     var id = ORDER_ID.exec(text);
     if (id) {
@@ -74,7 +134,41 @@ ShopModules.push(function (ctx) {
     return o.order_id + '：' + o.status + '，' + o.items.map(function (i) { return i.name + '×' + i.qty; }).join('、') + '，合計 NT$' + o.total;
   }
 
-  function compose(name, r, args) {
+  function lineEn(p) {
+    p = enProduct(p);
+    return '・' + p.name + ' (' + p.unit + ') NT$' + p.price + ', ' + (p.in_stock ? p.stock + ' in stock' : 'out of stock');
+  }
+  function orderLineEn(o) {
+    return o.order_id + ': ' + (EN.status[o.status] || o.status) + ', ' +
+      o.items.map(function (i) { return enName(i.name) + ' ×' + i.qty; }).join(', ') + ', total NT$' + o.total;
+  }
+
+  function composeEn(name, r, args) {
+    if (!r.ok) return 'Sorry, I couldn’t do that: ' + r.error;
+    switch (name) {
+      case 'search_products': {
+        if (!r.count) return 'I couldn’t find anything for that. Try another word, or ask me for recommendations.';
+        if (r.count === 1) {
+          var p = enProduct(r.products[0]);
+          return p.name + ': ' + p.unit + ', NT$' + p.price + ', from ' + p.origin + '. ' + (p.in_stock ? p.stock + ' in stock.' : 'Out of stock right now.') + '\n' + p.description;
+        }
+        var list = r.products.slice().sort(function (a, b) { return (b.in_stock - a.in_stock) || (b.price - a.price); });
+        if (!args.keyword) return 'Here are a few picks:\n' + list.filter(function (x) { return x.in_stock; }).slice(0, 3).map(lineEn).join('\n') + '\nAsk me about any of them.';
+        return 'I found ' + r.count + ':\n' + list.slice(0, 5).map(lineEn).join('\n');
+      }
+      case 'get_product': return lineEn(r.product) + '\n' + enProduct(r.product).description;
+      case 'lookup_order': return 'Order ' + orderLineEn(r.order) + '. ' + (EN.tips[r.order.status] || '');
+      case 'list_my_orders':
+        return r.count ? 'Orders in this conversation:\n' + r.orders.map(orderLineEn).join('\n') : ctx.chatMsg('noOrders', 'en');
+      case 'cancel_order': return 'Order ' + r.order.order_id + ' is cancelled and the stock has been released.';
+      case 'request_human': return 'I’ve passed you to a human agent. They reply Mon–Fri 10:00–18:00 (Taipei time). Keep leaving messages, or type /ai to come back to me.';
+      case 'create_order': return 'Order ' + r.order.order_id + ' is placed. Total NT$' + r.order.total + '.';
+      default: return 'Done.';
+    }
+  }
+
+  function compose(name, r, args, lang) {
+    if (lang === 'en') return composeEn(name, r, args);
     if (!r.ok) return r.error;
     switch (name) {
       case 'search_products': {
@@ -112,14 +206,17 @@ ShopModules.push(function (ctx) {
           var res = messages.filter(function (m) { return m.role === 'tool' && m.tool_call_id === c.id; })[0];
           var args = {};
           try { args = JSON.parse(c.function.arguments || '{}'); } catch (e) { /* 忽略 */ }
-          return compose(c.function.name, res ? JSON.parse(res.content) : { ok: false, error: '沒有結果' }, args);
+          return compose(c.function.name, res ? JSON.parse(res.content) : { ok: false, error: '沒有結果' }, args, opt && opt.lang);
         });
         return say(texts.join('\n'));
       }
       var text = String(last.content || '');
-      var r = decide(text);
+      var lang = opt && opt.lang;
+      var r = decide(text, lang);
       if (!opt || !opt.tools) {   // 最後一輪不帶工具：只能回文字
-        return r.message.tool_calls ? say('這個問題需要查詢資料，請稍後再試，或輸入 /human 轉接真人客服。') : r;
+        if (!r.message.tool_calls) return r;
+        return say(lang === 'en' ? 'I need to look that up. Please try again later, or type /human to reach a person.'
+          : '這個問題需要查詢資料，請稍後再試，或輸入 /human 轉接真人客服。');
       }
       return r;
     }
