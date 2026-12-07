@@ -1,14 +1,15 @@
 /**
- * 管理後台：訂單、商品、客服（由 Chat 模組加入）、寄信紀錄、系統
+ * 管理後台：總覽、訂單、商品、客服（由 Chat 模組加入）、寄信紀錄、系統
  */
 var Admin = (function () {
   'use strict';
   var $ = UI.$, esc = UI.esc;
-  var tab = 'orders';
+  var tab = 'dashboard';
   var filter = { status: '', q: '' };
   var extraTabs = []; // 其他模組（客服）可註冊分頁
 
   var TABS = [
+    { id: 'dashboard', label: '📊 總覽', help: 'dashboard' },
     { id: 'orders', label: '📦 訂單', help: 'order-state' },
     { id: 'products', label: '🐟 商品', help: 'admin' },
     { id: 'outbox', label: '✉️ 寄信紀錄', help: 'email' },
@@ -47,14 +48,92 @@ var Admin = (function () {
   }
 
   function render() {
-    var tabs = TABS.slice(0, 2).concat(extraTabs, TABS.slice(2));
+    var tabs = TABS.slice(0, 3).concat(extraTabs, TABS.slice(3));
     $('adminTabs').innerHTML = tabs.map(function (t) {
       return '<button class="' + (t.id === tab ? 'on' : '') + '" data-admin-tab="' + t.id + '">' + t.label + '</button>';
     }).join('');
     $('adminBody').innerHTML = '<div class="empty">載入中…</div>';
     var ext = extraTabs.filter(function (t) { return t.id === tab; })[0];
     if (ext) return ext.render($('adminBody'));
-    ({ orders: renderOrders, products: renderProducts, outbox: renderOutbox, system: renderSystem })[tab]();
+    ({ dashboard: renderDashboard, orders: renderOrders, products: renderProducts, outbox: renderOutbox, system: renderSystem })[tab]();
+  }
+
+  // ---------- 總覽 ----------
+  /** 數字卡片；有 go 時可點擊跳到對應分頁 */
+  function stat(value, label, go, warn) {
+    var tag = go ? 'button' : 'div';
+    return '<' + tag + ' class="stat' + (go ? ' stat-go" data-admin-go="' + go : '') + '"' +
+      (warn ? ' style="color:var(--warn)"' : '') + '><b>' + value + '</b><span>' + label + '</span></' + tag + '>';
+  }
+
+  function box(title, html) {
+    return '<div class="card" style="padding:14px 16px"><h3 style="margin:0 0 10px;font-size:16px">' + title + '</h3>' + html + '</div>';
+  }
+
+  function renderDashboard() {
+    Api.call('adminDashboard').then(function (r) {
+      var ai = r.ai;
+      var pct = function (n) { return ai.total ? Math.round(n * 100 / ai.total) + '%' : '—'; };
+      var low = r.products.lowStock;
+      $('adminBody').innerHTML =
+        '<div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="stock">更新時間 ' + esc(r.generatedAt) + '（台北時間） ' +
+        UI.help('dashboard', '總覽實作') + '</span><button class="small-btn" style="flex:none" data-admin-go="dashboard">↻ 重新整理</button></div>' +
+
+        '<h3 style="margin:0 0 8px;font-size:15px">今日</h3><div class="stats">' +
+        stat(r.today.orders, '今日訂單') + stat(UI.money(r.today.revenue), '今日已收款') +
+        stat(r.today.newMembers, '今日新會員') + stat(r.products.active, '上架商品', 'products') + '</div>' +
+
+        '<h3 style="margin:0 0 8px;font-size:15px">待處理</h3><div class="stats">' +
+        stat(r.todo.toPay, '待付款', 'orders:待付款') +
+        stat(r.todo.toShip, '待出貨', 'orders:已付款', r.todo.toShip > 0) +
+        stat(r.chat.waitingHuman, '等待真人客服', 'chat', r.chat.waitingHuman > 0) +
+        stat(r.chat.unread, '未讀客服訊息', 'chat', r.chat.unread > 0) +
+        stat(low.length, '低庫存商品', 'products', low.length > 0) + '</div>' +
+
+        '<div class="grid" style="padding:0;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">' +
+        box('📅 近 7 日', '<table class="t"><thead><tr><th>日期</th><th>訂單</th><th>已收款</th></tr></thead><tbody>' +
+          r.days.slice().reverse().map(function (d) {
+            return '<tr><td>' + esc(d.date.slice(5)) + '</td><td>' + d.orders + '</td><td>' + UI.money(d.revenue) + '</td></tr>';
+          }).join('') + '</tbody></table>') +
+
+        box('🏆 熱銷商品', r.topProducts.length
+          ? '<table class="t"><thead><tr><th>商品</th><th>數量</th><th>金額</th></tr></thead><tbody>' +
+            r.topProducts.map(function (p) {
+              return '<tr><td>' + esc(p.name) + '</td><td>' + p.qty + '</td><td>' + UI.money(p.amount) + '</td></tr>';
+            }).join('') + '</tbody></table>'
+          : '<div class="empty" style="padding:20px 0">還沒有銷售紀錄</div>') +
+
+        box('⚠️ 低庫存（≤ 5）', low.length
+          ? '<ul style="margin:0;padding-left:18px">' + low.map(function (p) {
+              return '<li>' + esc(p.name) + '　<b style="color:var(--warn)">' + p.stock + '</b></li>';
+            }).join('') + '</ul>'
+          : '<div class="msg ok">庫存都充足</div>') +
+
+        box('🤖 AI 客服 ' + UI.help('ai-trace'), '<table class="t"><tbody>' +
+          '<tr><td>回覆總數（今日）</td><td>' + ai.total + '（' + ai.today + '）</td></tr>' +
+          '<tr><td>✅ 正常回覆</td><td>' + ai.ok + '（' + pct(ai.ok) + '）</td></tr>' +
+          '<tr><td>⚠️ LLM 失敗降級</td><td>' + ai.degraded + '（' + pct(ai.degraded) + '）</td></tr>' +
+          '<tr><td>❌ 固定回覆</td><td>' + ai.fallback + '（' + pct(ai.fallback) + '）</td></tr>' +
+          '<tr><td>平均耗時</td><td>' + ai.avgMs + ' ms</td></tr>' +
+          '<tr><td>token 入 / 出</td><td>' + ai.tokensIn + ' / ' + ai.tokensOut + '</td></tr>' +
+          '</tbody></table><button class="small-btn" style="margin-top:8px" data-admin-go="trace">看 AI 追蹤 →</button>') +
+
+        box('🧾 最新訂單', r.recentOrders.length
+          ? '<table class="t"><tbody>' + r.recentOrders.map(function (o) {
+              return '<tr><td><b>' + esc(o.order_id) + '</b><br><span class="stock">' + esc(String(o.created_at).slice(5, 16)) + '・' + esc(o.customer_name) + '</span></td>' +
+                '<td>' + UI.money(o.total) + '</td><td><span class="status s-' + esc(o.status) + '">' + esc(o.status) + '</span></td></tr>';
+            }).join('') + '</tbody></table><button class="small-btn" style="margin-top:8px" data-admin-go="orders">全部訂單 →</button>'
+          : '<div class="empty" style="padding:20px 0">沒有訂單。到前台下一筆試試看。</div>') +
+        '</div>';
+    }).catch(showError);
+  }
+
+  /** 總覽上的捷徑：「orders:已付款」= 切到訂單分頁並套用狀態篩選 */
+  function go(target) {
+    var parts = target.split(':');
+    if (parts[0] === 'orders') filter = { status: parts[1] || '', q: '' };
+    tab = parts[0];
+    render();
   }
 
   // ---------- 訂單 ----------
@@ -245,6 +324,8 @@ var Admin = (function () {
     if (t.closest('[data-admin-close]')) return close();
     var tb = t.closest('[data-admin-tab]');
     if (tb) { tab = tb.getAttribute('data-admin-tab'); return render(); }
+    var ag = t.closest('[data-admin-go]');
+    if (ag) return go(ag.getAttribute('data-admin-go'));
     var st = t.closest('[data-admin-status]');
     if (st) { filter.status = st.getAttribute('data-admin-status'); return renderOrders(); }
     var ss = t.closest('[data-set-status]');
