@@ -37,6 +37,7 @@ header.top { position: sticky; top: 0; z-index: 20; background: var(--ink); colo
 .top-btn.admin { background: var(--coral); border-color: var(--coral); }
 .badge { background: var(--coral); color: #fff; border-radius: 999px; font-size: 12px; min-width: 20px; padding: 0 6px; text-align: center; }
 .mode-pill { font-size: 12px; border-radius: 4px; padding: 3px 10px; background: var(--tag); color: var(--tag-ink); font-weight: 700; border: 0; }
+.acct-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
 .mode-pill.live { background: #3fc28a; color: #04301d; }
 
 /* ---------- 說明按鈕「？」：和產地吊牌同一種黃，讀者一看就知道是「可以翻開的標籤」 ---------- */
@@ -331,7 +332,7 @@ footer.foot { background: var(--ink); color: #c3d2d0; border-top: 6px solid var(
   /* 用 grid 而不是 flex-wrap：第一行放不下時只讓店名縮（省略號），不會把購物車擠到下一行 */
   header.top .bar { display: grid; grid-template-columns: minmax(0, max-content) auto 1fr auto auto; align-items: center; gap: 6px; padding: 8px 12px; }
   header.top .brand { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .mode-pill { grid-area: 1 / 2; justify-self: start; padding: 2px 8px; font-size: 11px; }
+  .mode-pill { grid-area: 1 / 2; justify-self: start; padding: 2px 8px; font-size: 11px; white-space: nowrap; }
   #topSlot { grid-area: 1 / 4; gap: 6px !important; }
   #cartBtn { grid-area: 1 / 5; }
   header.top .spacer { display: none; }
@@ -345,8 +346,16 @@ footer.foot { background: var(--ink); color: #c3d2d0; border-top: 6px solid var(
 @media (max-width: 640px) {
   .brand { font-size: 20px; letter-spacing: 1px; }
   html[lang="en"] .brand { font-size: 18px; letter-spacing: 0; }
+}
+@media (max-width: 380px) {
+  .brand { font-size: 18px; letter-spacing: 0; }
+  header.top .bar { column-gap: 4px; }
+  header.top .top-btn { padding: 5px 8px; }
+}
+@media (max-width: 640px) {
   .top-btn { padding: 5px 10px; font-size: 13px; gap: 4px; }
-  #guideBtn > span { display: none; }            /* 只留 📘，hover/長按有 title；內文的導覽列另有「看實作說明總覽」 */
+  /* 第一行只放得下圖示：後台、已登入的名字只留 🧰 / 👤（文字在 title），把空間讓給店名 */
+  #guideBtn > span, #adminBtn > span, #accountBtn.signed-in .acct-name { display: none; }
   .hero { padding-top: 24px; }
   .hero .facts { gap: 4px 16px; }
   .guide-bar { padding: 10px 12px; }

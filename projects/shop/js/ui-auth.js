@@ -31,8 +31,9 @@ var Auth = (function () {
   function renderTop() {
     var u = UI.state.user;
     $('topSlot').innerHTML =
-      (u && u.role === 'admin' && window.Admin ? '<button class="top-btn admin" id="adminBtn">🧰 ' + T('後台') + '</button>' : '') +
-      '<button class="top-btn" id="accountBtn">👤 ' + (u ? esc(u.name) : T('登入')) + '</button>';
+      (u && u.role === 'admin' && window.Admin ? '<button class="top-btn admin" id="adminBtn" title="' + T('後台') + '">🧰 <span>' + T('後台') + '</span></button>' : '') +
+      // 名字包在 span：長名字用省略號；手機上登入後只留 👤（名字放 title）
+      '<button class="top-btn' + (u ? ' signed-in' : '') + '" id="accountBtn"' + (u ? ' title="' + esc(u.name) + '"' : '') + '>👤 <span class="acct-name">' + (u ? esc(u.name) : T('登入')) + '</span></button>';
   }
 
   // ---------- 登入 / 註冊 ----------
