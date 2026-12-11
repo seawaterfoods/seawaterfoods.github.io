@@ -34,8 +34,11 @@
     <button class="mode-pill" id="modePill" title="切換 Demo / Live 模式" data-i18n-attr="title">DEMO 模式</button>
     <div class="spacer"></div>
     <span id="topSlot" class="row" style="gap:8px;flex:none"></span>
+    <!-- 第二組按鈕（查訂單、API、語言、實作說明由 JS 插在這裡）；桌面 display:contents 不影響排版，手機變成可左右滑的第二行 -->
+    <div class="top-tools">
     <button class="top-btn" id="logBtn" title="查看每一次 API 請求" data-i18n-attr="title">🛠 API</button>
     <button class="top-btn" id="guideBtn" title="實作說明總覽" data-i18n-attr="title">📘 <span data-i18n>實作說明</span></button>
+    </div>
     <button class="top-btn" id="cartBtn">🛒 <span class="badge" id="cartCount">0</span></button>
   </div>
 </header>

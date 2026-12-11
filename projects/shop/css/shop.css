@@ -318,3 +318,63 @@ footer.foot { background: var(--ink); color: #c3d2d0; border-top: 6px solid var(
 /* ---------- 語言切換 ---------- */
 .lang-switch { display: inline-flex; align-items: center; gap: 4px; }
 #langBtn { min-width: 52px; justify-content: center; font-weight: 700; }
+
+/* ==========================================================
+   手機版（RWD）
+   原則：頂部列壓成兩行且維持 sticky；商品維持兩欄但價格與按鈕上下排；
+   客服在手機上全螢幕，避免小浮窗擠在角落。
+   ========================================================== */
+.chat-box { height: min(560px, calc(100dvh - 100px)); }
+.top-tools { display: contents; }
+@media (max-width: 960px) {
+  /* 第一行：店名、模式、帳號、購物車；第二行：查訂單、API、語言、實作說明，放不下時左右滑動 */
+  /* 用 grid 而不是 flex-wrap：第一行放不下時只讓店名縮（省略號），不會把購物車擠到下一行 */
+  header.top .bar { display: grid; grid-template-columns: minmax(0, max-content) auto 1fr auto auto; align-items: center; gap: 6px; padding: 8px 12px; }
+  header.top .brand { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mode-pill { grid-area: 1 / 2; justify-self: start; padding: 2px 8px; font-size: 11px; }
+  #topSlot { grid-area: 1 / 4; gap: 6px !important; }
+  #cartBtn { grid-area: 1 / 5; }
+  header.top .spacer { display: none; }
+  .top-tools {
+    grid-area: 2 / 1 / 3 / -1; display: flex; gap: 6px; align-items: center; min-width: 0;
+    overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px;
+  }
+  .top-tools::-webkit-scrollbar { display: none; }
+  .top-tools > * { flex: none; }
+}
+@media (max-width: 640px) {
+  .brand { font-size: 20px; letter-spacing: 1px; }
+  html[lang="en"] .brand { font-size: 18px; letter-spacing: 0; }
+  .top-btn { padding: 5px 10px; font-size: 13px; gap: 4px; }
+  #guideBtn > span { display: none; }            /* 只留 📘，hover/長按有 title；內文的導覽列另有「看實作說明總覽」 */
+  .hero { padding-top: 24px; }
+  .hero .facts { gap: 4px 16px; }
+  .guide-bar { padding: 10px 12px; }
+  .tools { padding: 16px 12px; }
+  .grid { padding-left: 12px; padding-right: 12px; }
+  .panel-b { padding: 12px; }
+  .modal-body { padding: 16px; }
+  .detail .pic { width: 100%; }
+  .help-modal .markdown { padding: 4px 16px 20px; }
+  .help-modal .modal-h { padding: 14px 16px 0; }
+}
+@media (max-width: 520px) {
+  .grid { gap: 14px 10px; }
+  .meta { padding: 10px 10px 12px; }
+  .meta h3 { font-size: 15.5px; }
+  /* 兩欄卡片太窄，價格和「加入」並排會擠壞：改成上下排，按鈕滿寬方便點 */
+  .price-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .price { font-size: 22px; }
+  .add { padding: 8px 0; white-space: nowrap; }
+  .pic .origin { font-size: 12px; left: 8px; top: 8px; }
+  /* 客服全螢幕 */
+  .chat-box { inset: 0; width: 100%; height: 100dvh; border-radius: 0; z-index: 27; }
+  .chat-box form input { font-size: 16px; }    /* 16px 以上 iOS 才不會聚焦就自動放大 */
+  .chat-fab { right: 14px; bottom: 14px; }
+  .modal { width: calc(100% - 16px); max-height: calc(100dvh - 16px); }
+  .field, .search { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .help { width: 24px; height: 24px; }
+  .qty button { width: 36px; height: 36px; }
+}
