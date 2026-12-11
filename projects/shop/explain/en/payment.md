@@ -98,6 +98,10 @@ function luhn(num) {
 
 **The gap between this site and real payments:** here the card number reaches the backend (GAS). In the real world that isn't allowed unless the store passes a PCI DSS audit. That's why the page clearly says to use test cards only.
 
+**Concurrent payments**: everything from re-reading the order status, counting declines and writing the payment record to marking the order paid runs inside `ctx.withLock`. When two payment requests arrive together, the second sees "paid" inside the lock and returns success without charging again, and the 5-decline limit can't be bypassed with parallel requests. The GAS lock is re-entrant, so calling `transitionOrder` inside it doesn't deadlock.
+
+**Personal data in the response**: only the member who owns the order or a full admin gets the full delivery details. Someone paying (or retrying) with just the order number and mobile gets the masked view, the same rule as `cancelOrder` and `lookupOrder`.
+
 ## Java Equivalent
 
 The store backend calls the gateway with the prime and handles notifications:

@@ -148,12 +148,14 @@ var Chat = (function () {
       var s = r.session;
       conv.innerHTML =
         '<header><b>' + esc(T(s.name)) + '</b> <span class="stock">' + esc(s.channel) + '・' + esc(s.visitorId) + '</span><span class="spacer"></span>' +
-        (s.mode === 'human' ? '<button class="small-btn" data-ca-release>' + T('交回 AI') + '</button>' : '<span class="stock">' + T('AI 處理中，回覆即接手') + '</span>') + '</header>' +
+        (UI.readOnly() ? '<span class="stock">🔒 ' + T('唯讀') + '</span>'
+          : s.mode === 'human' ? '<button class="small-btn" data-ca-release>' + T('交回 AI') + '</button>' : '<span class="stock">' + T('AI 處理中，回覆即接手') + '</span>') + '</header>' +
         '<div class="chat-log" id="caLog">' + r.messages.map(function (m) { return bubble(m, true); }).join('') + '</div>' +
-        '<form id="caForm"><input id="caInput" maxlength="1000" placeholder="' + T('以客服人員身分回覆') + '" autocomplete="off"><button class="primary">' + T('回覆') + '</button></form>';
-      $('caInput').value = draft;
+        (UI.readOnly() ? '<p class="stock" style="margin:0;padding:10px 12px;border-top:1px solid var(--line)">' + T('Live 示範管理員不能回覆客人；手機與 Email 已遮罩。') + '</p>'
+          : '<form id="caForm"><input id="caInput" maxlength="1000" placeholder="' + T('以客服人員身分回覆') + '" autocomplete="off"><button class="primary">' + T('回覆') + '</button></form>');
+      if ($('caInput')) $('caInput').value = draft;
       $('caLog').scrollTop = 1e9;
-      if (!quiet) { $('caInput').focus(); loadSessions(true); }
+      if (!quiet) { if ($('caInput')) $('caInput').focus(); loadSessions(true); }
     });
   }
 

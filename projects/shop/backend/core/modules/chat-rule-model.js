@@ -10,7 +10,7 @@
  */
 var ShopModules = ShopModules || [];
 ShopModules.push(function (ctx) {
-  var ORDER_ID = /SW\d{8}[0-9A-F]{4}/i;
+  var ORDER_ID = /SW\d{8}[0-9A-F]{4,8}/i;   // 舊訂單 4 位、新訂單 8 位
   var PHONE = /09\d{2}-?\d{3}-?\d{3}/;
   var HUMAN = /真人|客服人員|轉人工|找人|客訴|投訴|退貨|退款|破損|壞掉|不新鮮|指定.*到貨|週[一二三四五六日]到貨/;
   var MY_ORDERS = /我的訂單|訂單紀錄|我的單|我買過/;

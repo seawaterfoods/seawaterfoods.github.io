@@ -17,7 +17,8 @@ ShopModules.push(function (ctx) {
   // 狀態常數由 orders 模組提供；模組載入順序不固定，所以在 handler 內才取用
   var COLOR = /^#[0-9a-fA-F]{6}$/;
 
-  ctx.route('adminOrders', 'admin', function (req) {
+  ctx.route('adminOrders', 'admin', function (req, user) {
+    var full = ctx.isFullAdmin(user);       // 唯讀示範管理員：姓名、手機、地址、Email 遮罩，也不能用手機搜尋
     var status = req.status ? String(req.status) : '';
     var q = String(req.q || '').trim().toLowerCase();
     var all = ctx.repo.list('orders');
@@ -35,11 +36,11 @@ ShopModules.push(function (ctx) {
 
     var orders = all
       .filter(function (o) { return !status || o.status === status; })
-      .filter(function (o) { return !q || (o.order_id + o.customer_name + o.phone).toLowerCase().indexOf(q) >= 0; })
+      .filter(function (o) { return !q || (o.order_id + (full ? o.customer_name + o.phone : '')).toLowerCase().indexOf(q) >= 0; })
       .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
       .slice(0, 100)
       .map(function (o) {
-        var v = ctx.orderView(o, { full: true });
+        var v = ctx.orderView(o, { full: full, maskName: !full });
         v.payments = (ctx.paymentsOf ? ctx.paymentsOf(o.order_id) : []).map(function (p) {
           return { payment_id: p.payment_id, result: p.result, card: p.card_brand + ' *' + p.card_last4, at: p.created_at, message: p.message };
         });
@@ -48,7 +49,7 @@ ShopModules.push(function (ctx) {
     return { orders: orders, stats: stats };
   });
 
-  ctx.route('adminSetStatus', 'admin', function (req, user) {
+  ctx.route('adminSetStatus', 'admin-write', function (req, user) {
     var to = ctx.text(req.status, '狀態');
     var note = ctx.text(req.note, '備註', { optional: true, max: 100 });
     return { order: ctx.transitionOrder(ctx.text(req.order_id, '訂單編號'), to, { type: 'admin', name: user.name }, note) };
@@ -58,7 +59,7 @@ ShopModules.push(function (ctx) {
     return { products: ctx.repo.list('products').map(ctx.productView) };
   });
 
-  ctx.route('adminSaveProduct', 'admin', function (req) {
+  ctx.route('adminSaveProduct', 'admin-write', function (req) {
     var p = req.product || {};
     var data = {
       name: ctx.text(p.name, '品名', { max: 40 }),
@@ -87,7 +88,7 @@ ShopModules.push(function (ctx) {
   });
 
   /** 下架而不是刪除：歷史訂單仍會參照這個商品 */
-  ctx.route('adminDeleteProduct', 'admin', function (req) {
+  ctx.route('adminDeleteProduct', 'admin-write', function (req) {
     var id = ctx.text(req.id, '商品編號');
     if (!ctx.find('products', 'id', id)) throw ctx.error('NOT_FOUND', '查無商品 ' + id);
     return { product: ctx.productView(ctx.repo.update('products', 'id', id, { active: false, updated_at: ctx.nowText() })) };
@@ -97,7 +98,7 @@ ShopModules.push(function (ctx) {
    * 總覽儀表板：今日營運、待辦、近 7 日、熱銷、客服與 AI 狀況。
    * 全部即時計算（資料量小）；量大時應改成排程彙總或 SQL GROUP BY。
    */
-  ctx.route('adminDashboard', 'admin', function () {
+  ctx.route('adminDashboard', 'admin', function (req, user) {
     var S = ctx.ORDER_STATUS;
     var PAID = {}; PAID[S.PAID] = PAID[S.SHIPPED] = PAID[S.DONE] = true;
     var today = ctx.nowText().slice(0, 10);
@@ -165,7 +166,7 @@ ShopModules.push(function (ctx) {
       .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
       .slice(0, 5)
       .map(function (o) {
-        return { order_id: o.order_id, customer_name: o.customer_name, total: Number(o.total) || 0, status: o.status, created_at: o.created_at };
+        return { order_id: o.order_id, customer_name: ctx.isFullAdmin(user) ? o.customer_name : ctx.maskName(o.customer_name), total: Number(o.total) || 0, status: o.status, created_at: o.created_at };
       });
 
     return {
@@ -175,14 +176,21 @@ ShopModules.push(function (ctx) {
     };
   });
 
-  ctx.route('adminOutbox', 'admin', function () {
+  ctx.route('adminOutbox', 'admin', function (req, user) {
+    var full = ctx.isFullAdmin(user);
     var mails = ctx.repo.list('outbox')
       .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
-      .slice(0, 50);
+      .slice(0, 50)
+      .map(function (m) {
+        if (full) return m;
+        // 唯讀：收件 Email 與信件開頭的稱呼（客人姓名）遮罩
+        var body = String(m.body || '').replace(/^(.*?)( 您好)/, function (x, n, rest) { return ctx.maskName(n) + rest; });
+        return { id: m.id, to: ctx.redactText(m.to), subject: m.subject, body: ctx.redactText(body), status: m.status, created_at: m.created_at };
+      });
     return { mails: mails };
   });
 
-  ctx.route('resetDemo', 'admin', function () {
+  ctx.route('resetDemo', 'admin-write', function () {
     if (ctx.deps.cooldown && !ctx.deps.cooldown('resetDemo', 30)) {
       throw ctx.error('TOO_MANY_REQUESTS', '30 秒內只能重置一次');
     }

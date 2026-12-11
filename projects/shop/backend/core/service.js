@@ -44,7 +44,7 @@ function createShopService(deps) {
   };
   Object.keys(deps.config || {}).forEach(function (k) { config[k] = deps.config[k]; });
 
-  var routes = {};
+  var routes = Object.create(null);   // 沒有原型：action 名稱 constructor / toString 不會找到 Object 內建方法
   var seeders = [];
   var subscribers = {};
   var authenticator = null;
@@ -56,7 +56,7 @@ function createShopService(deps) {
 
     /**
      * 註冊一個 action。
-     * @param access 'public' | 'member' | 'admin'
+     * @param access 'public' | 'member' | 'admin'（含唯讀示範管理員）| 'admin-write'（只限完整管理員）
      */
     route: function (action, access, handler) {
       if (routes[action]) throw new Error('重複註冊 action：' + action);
@@ -70,7 +70,7 @@ function createShopService(deps) {
      */
     call: function (action, req, user, meta) {
       var route = routes[action];
-      if (!route) throw new Error('未知的 action：' + action);
+      if (!route) throw new Error('未知的 action：' + action);   // routes 沒有原型，不會找到內建方法
       return route.handler(req || {}, user || null, meta || {});
     },
     setAuthenticator: function (fn) { authenticator = fn; },
@@ -88,6 +88,24 @@ function createShopService(deps) {
     },
 
     error: function (code, message) { return new ShopError(code, message); },
+
+    // ---------- 角色 ----------
+    // Live 模式（config.readOnlyAdmin）的示範管理員帳密是公開的，所以降為 demo-admin：
+    // 看得到後台但個資遮罩、不能做任何寫入。瀏覽器 Demo 模式資料只在自己電腦上，維持完整管理員。
+    isAdmin: function (user) { return !!user && (user.role === 'admin' || user.role === 'demo-admin'); },
+    isFullAdmin: function (user) { return !!user && user.role === 'admin'; },
+
+    // ---------- 遮罩（給唯讀示範管理員看的資料） ----------
+    maskName: function (n) {
+      n = String(n || '');
+      return n.length <= 1 ? n : n.charAt(0) + new Array(Math.min(n.length, 6)).join('○');
+    },
+    /** 自由文字裡的手機與 Email 換成遮罩（客人可能在客服對話裡打出來） */
+    redactText: function (s) {
+      return String(s == null ? '' : s)
+        .replace(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}/g, '09●●●●●●●●')
+        .replace(/[^\s@<>()\[\]{}"',;:]+@[^\s@<>()\[\]{}"',;:]+\.[A-Za-z]{2,}/g, '●●●@●●●');
+    },
 
     now: function () { return deps.now ? deps.now() : new Date(); },
     /** 台北時間字串 YYYY-MM-DD HH:mm:ss（Sheets 上好讀，也能直接字串排序） */
@@ -133,6 +151,14 @@ function createShopService(deps) {
   }
   ctx.seed = seed;
 
+  /** 寫進錯誤紀錄前移除密碼、token、卡號等敏感欄位 */
+  var SECRET_FIELDS = { password: 1, token: 1, card: 1, cvc: 1 };
+  function redactRequest(req) {
+    var out = {};
+    Object.keys(req || {}).forEach(function (k) { out[k] = SECRET_FIELDS[k] ? '[已移除]' : req[k]; });
+    return out;
+  }
+
   /**
    * 唯一入口
    * @param req  前端送來的 JSON（不可信）
@@ -148,9 +174,12 @@ function createShopService(deps) {
       var user = null;
       if (req.token && authenticator) user = authenticator(req.token, route.access !== 'public');
       if (route.access === 'member' && !user) throw ctx.error('UNAUTHORIZED', '請先登入');
-      if (route.access === 'admin') {
+      if (route.access === 'admin' || route.access === 'admin-write') {
         if (!user) throw ctx.error('UNAUTHORIZED', '請先登入');
-        if (user.role !== 'admin') throw ctx.error('FORBIDDEN', '需要管理員權限');
+        if (!ctx.isAdmin(user)) throw ctx.error('FORBIDDEN', '需要管理員權限');
+        if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) {
+          throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
+        }
       }
 
       var result = route.handler(req, user, meta) || {};
@@ -158,7 +187,7 @@ function createShopService(deps) {
       return result;
     } catch (e) {
       if (e && e.isShopError) return { ok: false, code: e.code, status: e.status, error: e.message };
-      if (deps.logError) deps.logError(e, req);
+      if (deps.logError) deps.logError(e, redactRequest(req));
       return { ok: false, code: 'INTERNAL', status: 500, error: '系統忙碌中，請稍後再試' };
     }
   }
@@ -166,6 +195,8 @@ function createShopService(deps) {
   return {
     handle: handle,
     seed: seed,
+    /** 排程用：取消超過 hours 小時未付款的訂單，回傳被取消的訂單編號 */
+    expirePendingOrders: function (hours) { return ctx.expirePendingOrders(hours); },
     actions: function () { return Object.keys(routes).map(function (a) { return { action: a, access: routes[a].access }; }); },
     config: config
   };

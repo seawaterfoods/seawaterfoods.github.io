@@ -80,7 +80,7 @@ const gas = {
     getProjectTriggers: () => triggers,
     deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1),
     newTrigger: fn => {
-      const b = { timeBased: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => triggers.push({ getHandlerFunction: () => fn }) };
+      const b = { timeBased: () => b, atHour: () => b, everyDays: () => b, everyHours: () => b, inTimezone: () => b, create: () => triggers.push({ getHandlerFunction: () => fn }) };
       return b;
     }
   },
@@ -107,9 +107,9 @@ test('setup：建立試算表、金鑰、示範資料與每日重置觸發器', 
   assert.equal(props.SHEET_ID, 'SHEET-1');
   assert.equal(props.JWT_SECRET.length, 64);
   assert.ok(ss.getSheetByName('products'));
-  assert.equal(triggers.length, 1);
+  assert.deepEqual(triggers.map(t => t.getHandlerFunction()).sort(), ['dailyReset', 'expirePendingOrders']);
   context.setup();                              // 重複執行不會重複安裝
-  assert.equal(triggers.length, 1);
+  assert.equal(triggers.length, 2);
 });
 
 test('doGet 健康檢查；doPost 錯誤 JSON', () => {
@@ -120,21 +120,25 @@ test('doGet 健康檢查；doPost 錯誤 JSON', () => {
   assert.equal(bad.code, 'BAD_REQUEST');
 });
 
-test('doPost：商品、登入、下單（經過可重入鎖）、管理員改狀態', () => {
+test('doPost：商品、登入、下單、付款（付款在鎖內再改狀態＝可重入鎖）；Live 管理員唯讀', () => {
   assert.ok(post({ action: 'shopInfo' }).products.length >= 10);
   const login = post({ action: 'login', email: 'admin@seawater.example', password: 'admin1234' });
   assert.equal(login.ok, true);
-  const o = post({ action: 'createOrder', customer_name: '王', phone: '0911222333', address: '台北', payment: '轉帳', email: 'w@test.tw', requestId: 'g1', items: [{ product_id: 'P001', qty: 2 }] });
+  const o = post({ action: 'createOrder', customer_name: '王', phone: '0911222333', address: '台北', payment: '信用卡', email: 'w@test.tw', requestId: 'g1', items: [{ product_id: 'P001', qty: 2 }] });
   assert.equal(o.ok, true, o.error);
   assert.equal(lockHeld, false);
-  const again = post({ action: 'createOrder', customer_name: '王', phone: '0911222333', address: '台北', payment: '轉帳', requestId: 'g1', items: [{ product_id: 'P001', qty: 2 }] });
+  const again = post({ action: 'createOrder', customer_name: '王', phone: '0911222333', address: '台北', payment: '信用卡', requestId: 'g1', items: [{ product_id: 'P001', qty: 2 }] });
   assert.equal(again.order.order_id, o.order.order_id);
-  const paid = post({ action: 'adminSetStatus', token: login.token, order_id: o.order.order_id, status: '已付款' });
+  const paid = post({ action: 'payOrder', order_id: o.order.order_id, phone: '0911222333', card: { number: '4242424242424242', exp: '12/39', cvc: '123' } });
   assert.equal(paid.order.status, '已付款', paid.error);
   assert.equal(lockHeld, false);
-  assert.equal(post({ action: 'lookupOrder', order_id: o.order.order_id, phone: '0911222333' }).order.phone, '0911***333');
-  const full = post({ action: 'adminOrders', token: login.token }).orders.find(x => x.order_id === o.order.order_id);
-  assert.equal(full.phone, '0911222333');      // 前導 0 沒有被 Sheets 吃掉
+  assert.equal(post({ action: 'lookupOrder', order_id: o.order.order_id, phone: '0911222333' }).order.phone, '0911***333');   // 前導 0 沒有被 Sheets 吃掉
+  // Live 的管理員帳密公開，所以是唯讀：看得到訂單但個資遮罩，不能改狀態
+  assert.equal(login.user.role, 'demo-admin');
+  assert.equal(post({ action: 'adminSetStatus', token: login.token, order_id: o.order.order_id, status: '已出貨' }).code, 'FORBIDDEN');
+  const masked = post({ action: 'adminOrders', token: login.token }).orders.find(x => x.order_id === o.order.order_id);
+  assert.equal(masked.phone, '0911***333');
+  assert.equal(masked.address, '');
 });
 
 test('Email：MAIL_ENABLED 未開啟時記錄失敗原因，開啟後實際寄出', () => {

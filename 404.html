@@ -7,7 +7,8 @@
   <script>
     // 舊版 Hexo 網址轉址到新結構（GitHub Pages 找不到檔案時會回傳這一頁）
     (function () {
-      var p = decodeURIComponent(location.pathname);
+      var p = location.pathname;
+      try { p = decodeURIComponent(p); } catch (e) { /* 編碼不完整就用原字串，仍能顯示 404 頁 */ }
       var m;
       if ((m = /^\/seawaterfoods\/\d{4}\/\d{2}\/\d{2}\/([^/]+)/.exec(p))) {
         location.replace('/blog/post/?p=' + encodeURIComponent(m[1]));

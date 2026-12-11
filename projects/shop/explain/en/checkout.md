@@ -125,6 +125,10 @@ function requestId() {
 
 **Tests** (`tools/tests/orders.test.mjs`): "3 in stock, 5 people buy 1 each, only 3 succeed", "resending the same requestId deducts stock once", and "when stock is short the whole order fails, nothing is partly deducted".
 
+**Personal data on an idempotent replay**: when a requestId has been seen before, only the original customer (same member or same mobile) gets the full delivery details; anyone else gets the masked view. The frontend generates requestId with `crypto.getRandomValues`.
+
+**Stopping stock from being locked up (Live mode)**: unpaid orders hold stock, so someone could place many orders and never pay. The GAS side adds three limits: at most 30 new orders per 10 minutes site-wide (GAS can't see visitor IPs, so the limit is global), at most 3 unpaid orders per mobile, and an hourly trigger that cancels orders unpaid for more than 2 hours as `system` and returns the stock (`expirePendingOrders`).
+
 ## Java Equivalent
 
 Option 1: **a conditional update** (simplest and most common: one SQL statement checks and deducts)

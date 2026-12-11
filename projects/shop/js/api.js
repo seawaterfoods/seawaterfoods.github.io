@@ -33,7 +33,10 @@ var Api = (function () {
   function emit(evt, data) { (listeners[evt] || []).forEach(function (fn) { fn(data); }); }
 
   function newRequestId() {
-    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    // 冪等鍵：用安全亂數（Math.random 可預測），別人猜不到
+    var a = new Uint8Array(12);
+    crypto.getRandomValues(a);
+    return Date.now().toString(36) + '-' + Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
   }
 
   function demoService() {

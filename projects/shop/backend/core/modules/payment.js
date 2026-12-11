@@ -57,41 +57,48 @@ ShopModules.push(function (ctx) {
   }
 
   ctx.route('payOrder', 'public', function (req, user) {
-    var o = ctx.loadOwnedOrder(req.order_id, user, req.phone);
-    if (o.payment !== '信用卡') throw ctx.error('BAD_REQUEST', '此訂單付款方式為「' + o.payment + '」');
+    var o0 = ctx.loadOwnedOrder(req.order_id, user, req.phone);
+    // 回完整收件資料的條件與 cancelOrder 相同：會員本人或完整管理員。只憑手機驗證的人拿遮罩版
+    var full = !!(user && (user.id === o0.user_id || ctx.isFullAdmin(user)));
 
-    // 冪等：已付款就直接回成功，不重複扣款
-    if (o.status === ctx.ORDER_STATUS.PAID || o.status === ctx.ORDER_STATUS.SHIPPED || o.status === ctx.ORDER_STATUS.DONE) {
-      return { order: ctx.orderView(o, { full: !!user }), alreadyPaid: true };
-    }
-    if (o.status !== ctx.ORDER_STATUS.PENDING) throw ctx.error('CONFLICT', '訂單目前為「' + o.status + '」，無法付款');
+    // 檢查狀態、失敗次數、寫入付款紀錄、改狀態整段在鎖內：
+    // 兩個付款請求同時進來時，第二個會在鎖內看到「已付款」，不會重複扣款
+    return ctx.withLock(function () {
+      var o = ctx.find('orders', 'order_id', o0.order_id);   // 鎖內重讀最新狀態
+      if (o.payment !== '信用卡') throw ctx.error('BAD_REQUEST', '此訂單付款方式為「' + o.payment + '」');
 
-    var declines = ctx.repo.list('payments').filter(function (p) { return p.order_id === o.order_id && p.result !== 'success'; }).length;
-    if (declines >= MAX_DECLINES) throw ctx.error('TOO_MANY_REQUESTS', '付款失敗次數過多，請改用其他付款方式或聯繫客服');
+      // 冪等：已付款就直接回成功，不重複扣款
+      if (o.status === ctx.ORDER_STATUS.PAID || o.status === ctx.ORDER_STATUS.SHIPPED || o.status === ctx.ORDER_STATUS.DONE) {
+        return { order: ctx.orderView(o, { full: full }), alreadyPaid: true };
+      }
+      if (o.status !== ctx.ORDER_STATUS.PENDING) throw ctx.error('CONFLICT', '訂單目前為「' + o.status + '」，無法付款');
 
-    var card = validateCard(req.card);
-    var scenario = SCENARIOS[card.number] || { ok: true, message: '授權成功（模擬）' };
-    var payment = {
-      payment_id: 'PAY' + ctx.randomHex(12).toUpperCase(),
-      order_id: o.order_id,
-      amount: Number(o.total),                      // 金額來自訂單，不接受前端傳入
-      card_brand: card.brand,
-      card_last4: card.last4,                       // 只存末四碼
-      result: scenario.ok ? 'success' : 'declined',
-      message: scenario.message,
-      created_at: ctx.nowText()
-    };
-    ctx.repo.insert('payments', payment);
+      var declines = ctx.repo.list('payments').filter(function (p) { return p.order_id === o.order_id && p.result !== 'success'; }).length;
+      if (declines >= MAX_DECLINES) throw ctx.error('TOO_MANY_REQUESTS', '付款失敗次數過多，請改用其他付款方式或聯繫客服');
 
-    if (!scenario.ok) throw ctx.error('PAYMENT_DECLINED', scenario.message + '，請換一張卡再試');
+      var card = validateCard(req.card);
+      var scenario = SCENARIOS[card.number] || { ok: true, message: '授權成功（模擬）' };
+      var payment = {
+        payment_id: 'PAY' + ctx.randomHex(12).toUpperCase(),
+        order_id: o.order_id,
+        amount: Number(o.total),                      // 金額來自訂單，不接受前端傳入
+        card_brand: card.brand,
+        card_last4: card.last4,                       // 只存末四碼
+        result: scenario.ok ? 'success' : 'declined',
+        message: scenario.message,
+        created_at: ctx.nowText()
+      };
+      ctx.repo.insert('payments', payment);
 
-    var view = ctx.transitionOrder(o.order_id, ctx.ORDER_STATUS.PAID, { type: 'payment', name: '模擬金流' },
-      card.brand + ' 末四碼 ' + card.last4 + '，交易序號 ' + payment.payment_id);
-    var full = !!(user && (user.id === o.user_id || user.role === 'admin'));
-    return {
-      order: full ? view : ctx.orderView(ctx.find('orders', 'order_id', o.order_id)),
-      payment: { payment_id: payment.payment_id, amount: payment.amount, card_brand: card.brand, card_last4: card.last4 }
-    };
+      if (!scenario.ok) throw ctx.error('PAYMENT_DECLINED', scenario.message + '，請換一張卡再試');
+
+      var view = ctx.transitionOrder(o.order_id, ctx.ORDER_STATUS.PAID, { type: 'payment', name: '模擬金流' },
+        card.brand + ' 末四碼 ' + card.last4 + '，交易序號 ' + payment.payment_id);
+      return {
+        order: full ? view : ctx.orderView(ctx.find('orders', 'order_id', o.order_id)),
+        payment: { payment_id: payment.payment_id, amount: payment.amount, card_brand: card.brand, card_last4: card.last4 }
+      };
+    });
   });
 
   ctx.paymentsOf = function (orderId) {

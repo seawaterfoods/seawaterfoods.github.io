@@ -38,9 +38,10 @@ ctx.route('adminSetStatus',   'admin',  handler);   // 需管理員
 ```js
 var user = req.token ? authenticator(req.token, route.access !== 'public') : null;
 if (route.access === 'member' && !user) throw ctx.error('UNAUTHORIZED', '請先登入');
-if (route.access === 'admin') {
+if (route.access === 'admin' || route.access === 'admin-write') {
   if (!user) throw ctx.error('UNAUTHORIZED', '請先登入');
-  if (user.role !== 'admin') throw ctx.error('FORBIDDEN', '需要管理員權限');
+  if (!ctx.isAdmin(user)) throw ctx.error('FORBIDDEN', '需要管理員權限');          // admin 或 demo-admin
+  if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
 }
 ```
 
@@ -56,6 +57,17 @@ if (order.user_id !== user.id && user.role !== 'admin') {
 **前端只負責「隱藏」，後端負責「擋」**：一般會員看不到後台按鈕，但就算直接用 API 呼叫 `adminOrders`，後端也會回 403。可以在 🛠 API 紀錄裡看到。
 
 角色資訊來自 JWT 的 `role` claim。示範資料中只有 `admin@seawater.example` 是管理員；註冊的新帳號一律是 `member`，不能從前端指定角色。
+
+**Live 模式的唯讀示範管理員（demo-admin）**：Live 是公開網站，示範管理員的帳密直接寫在登入畫面上，所以 GAS 端開啟 `config.readOnlyAdmin`，管理員一律降為 `demo-admin`：簽發 token 時降級，驗證 token 時再降一次（部署前簽出的舊 token 也只剩唯讀）。路由多了一個等級 `admin-write`：
+
+```js
+ctx.route('adminOrders',    'admin',       handler);  // admin、demo-admin 都可以看（demo-admin 個資遮罩）
+ctx.route('adminSetStatus', 'admin-write', handler);  // 只限完整管理員
+// service.js
+if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
+```
+
+瀏覽器 Demo 模式的資料只在自己電腦上，不開這個設定，維持完整管理員。
 
 ## Java 對照
 

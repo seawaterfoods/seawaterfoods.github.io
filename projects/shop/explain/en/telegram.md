@@ -1,6 +1,6 @@
 # Telegram bot
 
-The same support agent works on Telegram. GAS handles the bot's messages, sharing conversation history, AI replies and human handoff with the website chat. When an admin replies to a Telegram user from the admin console, the message goes back to Telegram.
+The same support agent works on Telegram. GAS handles the bot's messages, sharing conversation history, AI replies and human handoff with the website chat. Replies from the admin console are not forwarded to Telegram unless `TELEGRAM_AGENT_REPLY` is turned on.
 
 Telegram works only in Live mode (after deploying GAS); Demo mode has no server to receive the webhook. The bot replies in English when the customer writes in English.
 
@@ -67,6 +67,8 @@ UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/setWebhook', {
 ```
 
 Handoffs can notify whoever is on duty: set `TELEGRAM_ADMIN_CHAT` in Script Properties and a visitor typing `/human` sends "🙋 so-and-so wants a person".
+
+**Agent replies don't go to Telegram by default**: replies from the admin console are sent back to Telegram only when the Script Property `TELEGRAM_AGENT_REPLY=true` is set. This stops anyone who reaches the admin console from messaging real users through the store's bot. The Live demo admin is read-only anyway and can't reply.
 
 ## Java Equivalent
 

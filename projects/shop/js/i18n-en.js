@@ -456,7 +456,19 @@ I18n.add({
   '顏色': 'Color',
   '訊息': 'Message',
   '訪客代碼': 'Visitor ID',
-  '追蹤編號': 'Trace ID'
+  '追蹤編號': 'Trace ID',
+  'Live 示範管理員為唯讀，不能修改資料': 'The Live demo admin is read-only and can’t change data.',
+  '查詢失敗次數過多，請 15 分鐘後再試': 'Too many failed lookups. Try again in 15 minutes.',
+  // 唯讀示範管理員與結帳提醒
+  'Live 示範管理員為唯讀：姓名、手機、地址、Email 已遮罩，不能修改訂單、商品、回覆客服或重置資料。想完整操作請切到 Demo 模式（資料只存在你的瀏覽器）。':
+    'The Live demo admin is read-only: names, phones, addresses and emails are masked, and you can’t change orders or products, reply to customers, or reset data. For full access, switch to Demo mode (data stays in your browser).',
+  '（地址、Email 已遮罩）': '(Address and email masked)',
+  '重置示範資料與併發下單測試會修改資料，Live 示範管理員不能執行。請切到 Demo 模式體驗；Live 模式每日凌晨會自動重置。':
+    'Resetting demo data and the concurrent order test change data, so the Live demo admin can’t run them. Try them in Demo mode. Live mode resets automatically every night.',
+  '唯讀': 'Read-only',
+  'Live 示範管理員不能回覆客人；手機與 Email 已遮罩。': 'The Live demo admin can’t reply to customers. Phones and emails are masked.',
+  '這是技術示範網站，請勿填寫真實個資（姓名、手機、地址、Email）。資料可能被其他訪客看到，也不會實際出貨。':
+    'This is a tech demo. Don’t enter real personal details (name, mobile, address, email). Other visitors may see them, and nothing will ship.'
 }, [
   // 帶變數的後端訊息：中文句型 → 英文
   [/^無法連線到後端（(.*)），可切換到 Demo 模式試用$/, function (m) { return 'Can’t reach the backend (' + m[1] + '). You can switch to Demo mode.'; }],
@@ -476,6 +488,7 @@ I18n.add({
   [/^訂單目前為「(.+)」，無法付款$/, function (m, t) { return 'The order is "' + t(m[1]) + '" and can’t be paid'; }],
   [/^登入已失效（(.*)），請重新登入$/, function () { return 'Your session expired. Please log in again.'; }],
   [/^(.+)，請換一張卡再試$/, function (m, t) { return t(m[1]) + '. Please try another card.'; }],
+  [/^這支手機已有 (\d+) 張待付款訂單，請先付款或取消後再下單$/, function (m) { return 'This mobile number already has ' + m[1] + ' unpaid orders. Pay or cancel one first.'; }],
   [/^執行時間預算不足，第 (\d+) 輪前停止$/, function (m) { return 'Ran out of execution time; stopped before turn ' + m[1]; }]
 ], (function () {
   // 示範商品的英文放在 backend/core/seed.js（ShopSeed.en），AI 客服的規則式模型也會用到。

@@ -3,6 +3,8 @@
  *
  * setup()               第一次部署前執行：建立試算表、產生金鑰、寫入示範資料、安裝每日重置
  * dailyReset()          每日 04:00 由觸發器呼叫
+ * expirePendingOrders() 每小時由觸發器呼叫：取消逾時未付款的訂單、回補庫存
+ * installTriggers()     重新安裝上面兩個觸發器（更新程式後執行一次）
  * setTelegramWebhook()  設定好 TELEGRAM_BOT_TOKEN 與 WEB_APP_URL 後執行
  * testLlm()             測試 NVIDIA API Key 是否可用
  * showStatus()          列出目前設定（金鑰只顯示是否存在）
@@ -24,7 +26,7 @@ function setup() {
   _gasService = null;
   getService().seed();
   removeDefaultSheet(ss);
-  installDailyReset();
+  installTriggers();
 
   Logger.log('完成。試算表：' + ss.getUrl());
   Logger.log('下一步：部署 → 新增部署作業 → 網頁應用程式（執行身分：我；存取權：所有人），把 /exec 網址填到 config.js 的 apiUrl。');
@@ -37,11 +39,21 @@ function removeDefaultSheet(ss) {
   });
 }
 
-function installDailyReset() {
+function installTriggers() {
   ScriptApp.getProjectTriggers()
-    .filter(function (t) { return t.getHandlerFunction() === 'dailyReset'; })
+    .filter(function (t) { return ['dailyReset', 'expirePendingOrders'].indexOf(t.getHandlerFunction()) >= 0; })
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });         // 避免重複安裝
   ScriptApp.newTrigger('dailyReset').timeBased().atHour(4).everyDays(1).inTimezone('Asia/Taipei').create();
+  ScriptApp.newTrigger('expirePendingOrders').timeBased().everyHours(1).create();
+}
+
+/** 舊名稱，保留相容 */
+function installDailyReset() { installTriggers(); }
+
+function expirePendingOrders() {
+  var hours = Number(gasProps().getProperty('ORDER_EXPIRE_HOURS')) || 2;
+  var ids = getService().expirePendingOrders(hours);
+  Logger.log('自動取消 ' + ids.length + ' 張逾時未付款訂單' + (ids.length ? '：' + ids.join(', ') : ''));
 }
 
 function dailyReset() {

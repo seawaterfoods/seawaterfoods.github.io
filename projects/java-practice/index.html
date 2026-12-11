@@ -68,7 +68,8 @@
       e.preventDefault();
       open(a.getAttribute('data-file'));
     });
-    var initial = decodeURIComponent(location.hash.slice(1));
+    var initial = '';
+    try { initial = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* hash 編碼不完整（例如 #100%）就當作沒有 */ }
     if (initial && files.indexOf(initial) >= 0) open(initial);
   }).catch(function (e) { $('tree').textContent = '讀取失敗：' + e.message; });
 

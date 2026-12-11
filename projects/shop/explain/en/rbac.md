@@ -38,9 +38,10 @@ One central check (`backend/core/service.js`):
 ```js
 var user = req.token ? authenticator(req.token, route.access !== 'public') : null;
 if (route.access === 'member' && !user) throw ctx.error('UNAUTHORIZED', 'Please log in first');
-if (route.access === 'admin') {
+if (route.access === 'admin' || route.access === 'admin-write') {
   if (!user) throw ctx.error('UNAUTHORIZED', 'Please log in first');
-  if (user.role !== 'admin') throw ctx.error('FORBIDDEN', 'Admin access required');
+  if (!ctx.isAdmin(user)) throw ctx.error('FORBIDDEN', 'Admin access required');   // admin or demo-admin
+  if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'The Live demo admin is read-only');
 }
 ```
 
@@ -56,6 +57,17 @@ if (order.user_id !== user.id && user.role !== 'admin') {
 **The frontend only hides; the backend blocks.** Members don't see the admin button, but even calling `adminOrders` directly through the API returns 403. You can see it in the 🛠 API log.
 
 The role comes from the JWT's `role` claim. In the demo data only `admin@seawater.example` is an admin; new sign-ups are always `member`, and the frontend can't choose a role.
+
+**Read-only demo admin in Live mode (demo-admin)**: Live is a public site and the demo admin's credentials are printed on the login form, so the GAS side turns on `config.readOnlyAdmin` and every admin becomes `demo-admin`. The role is lowered when the token is issued and again when it is verified, so tokens issued before the deploy are read-only too. Routes gain an `admin-write` level:
+
+```js
+ctx.route('adminOrders',    'admin',       handler);  // admin and demo-admin can read (personal data masked for demo-admin)
+ctx.route('adminSetStatus', 'admin-write', handler);  // full admin only
+// service.js
+if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
+```
+
+In browser Demo mode the data lives only on your own machine, so the setting stays off and the admin keeps full access.
 
 ## Java Equivalent
 

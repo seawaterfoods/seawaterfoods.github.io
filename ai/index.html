@@ -48,7 +48,13 @@
       a.textContent = h.textContent;
       toc.appendChild(a);
     });
-    if (location.hash) { var t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+    // 用 id 找錨點：querySelector 遇到中文或數字開頭的 hash 會丟例外，把整篇文章換成錯誤訊息
+    if (location.hash) {
+      var id = location.hash.slice(1);
+      try { id = decodeURIComponent(id); } catch (e) { /* 編碼不完整就用原字串 */ }
+      var t = document.getElementById(id);
+      if (t) t.scrollIntoView();
+    }
   }).catch(function (e) {
     content.innerHTML = '<p class="muted">讀取失敗：' + Site.esc(e.message) + '</p>';
   });

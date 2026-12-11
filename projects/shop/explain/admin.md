@@ -79,6 +79,8 @@ ctx.route('adminDeleteProduct', 'admin', function (req) {
 
 統計（訂單數、已收款營收、各狀態數量、低庫存提醒）在 `adminOrders` 裡即時計算。
 
+**Live 模式唯讀**：Live 的示範管理員（`demo-admin`）看得到總覽、訂單、商品、客服對話與 AI 追蹤，但姓名只留第一個字、手機遮罩、地址與 Email 不回傳，客服對話與追蹤裡的手機、Email 也會遮罩；改訂單狀態、編輯或下架商品、回覆客服、重置資料都會被後端以 `admin-write` 擋下。完整操作請用 Demo 模式。
+
 ## Java 對照
 
 ```java

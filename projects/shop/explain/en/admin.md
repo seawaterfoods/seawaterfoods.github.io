@@ -79,6 +79,8 @@ Order lines copy the product name and unit price when the order is placed (`orde
 
 Statistics (order count, revenue collected, counts per status, low-stock alerts) are computed live in `adminOrders`.
 
+**Read-only in Live mode**: the Live demo admin (`demo-admin`) can see the dashboard, orders, products, chats and AI traces, but names keep only the first character, phones are masked, addresses and emails are not returned, and phones and emails inside chats and traces are masked. Changing order status, editing or delisting products, replying to customers and resetting data are all rejected by the backend through `admin-write`. Use Demo mode for full access.
+
 ## Java Equivalent
 
 ```java

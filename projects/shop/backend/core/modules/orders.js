@@ -42,7 +42,7 @@ ShopModules.push(function (ctx) {
     return {
       order_id: o.order_id, status: status, next: next,
       created_at: o.created_at, updated_at: o.updated_at,
-      customer_name: o.customer_name, phone: opt.full ? o.phone : maskPhone(o.phone),
+      customer_name: opt.maskName ? ctx.maskName(o.customer_name) : o.customer_name, phone: opt.full ? o.phone : maskPhone(o.phone),
       email: opt.full ? o.email : '', address: opt.full ? o.address : '',
       payment: o.payment, note: opt.full ? o.note : '',
       subtotal: Number(o.subtotal), shipping: Number(o.shipping), total: Number(o.total),
@@ -50,14 +50,18 @@ ShopModules.push(function (ctx) {
       items: items.map(function (i) {
         return { product_id: i.product_id, name: i.name, unit: i.unit, price: Number(i.price), qty: Number(i.qty), amount: Number(i.amount) };
       }),
-      history: parseHistory(o.history)
+      history: parseHistory(o.history).map(function (h) {
+        if (opt.maskName) h.by = ctx.maskName(h.by);   // 訪客自己取消時，歷程會記下收件人姓名
+        return h;
+      })
     };
   };
 
   function newOrderId() {
     var d = ctx.nowText().slice(0, 10).replace(/-/g, '');
     for (var i = 0; i < 5; i++) {
-      var id = 'SW' + d + ctx.randomHex(4).toUpperCase();
+      // 8 位 hex（每天 43 億種）：配合查單失敗次數限制，訂單編號猜不到
+      var id = 'SW' + d + ctx.randomHex(8).toUpperCase();
       if (!ctx.find('orders', 'order_id', id)) return id;
     }
     throw new Error('無法產生訂單編號');
@@ -96,29 +100,67 @@ ShopModules.push(function (ctx) {
     });
   }
 
+  // 以手機驗證查單／取消／付款：同一支手機 15 分鐘內猜錯 10 次就暫停，防止逐一猜訂單編號
+  var LOOKUP_MAX_FAILS = 10, LOOKUP_LOCK_SEC = 15 * 60;
+  function lookupKey(phone) { return 'order-fail:' + String(phone).trim(); }
+
   /** 訂單擁有者檢查：會員看 user_id，訪客需提供下單手機 */
   ctx.loadOwnedOrder = function (orderId, user, phone) {
+    var counter = ctx.deps.counter;
+    if (phone && counter && counter.get(lookupKey(phone)) >= LOOKUP_MAX_FAILS) {
+      throw ctx.error('TOO_MANY_REQUESTS', '查詢失敗次數過多，請 15 分鐘後再試');
+    }
     var o = ctx.find('orders', 'order_id', String(orderId || '').trim().toUpperCase());
-    var ok = o && ((user && (o.user_id === user.id || user.role === 'admin')) ||
-      (phone && String(o.phone) === String(phone).trim()));
-    // 不存在與不屬於你回同一個錯誤，避免被用來猜訂單編號
-    if (!ok) throw ctx.error('NOT_FOUND', '查無此訂單，請確認訂單編號與手機');
+    var byUser = o && user && (o.user_id === user.id || ctx.isFullAdmin(user));
+    var byPhone = o && phone && String(o.phone) === String(phone).trim();
+    if (!byUser && !byPhone) {
+      if (phone && counter) counter.incr(lookupKey(phone), LOOKUP_LOCK_SEC);
+      // 不存在與不屬於你回同一個錯誤，避免被用來猜訂單編號
+      throw ctx.error('NOT_FOUND', '查無此訂單，請確認訂單編號與手機');
+    }
     return o;
+  };
+
+  /** 呼叫者是不是這張訂單的本人（會員本人、完整管理員，或提供了下單手機） */
+  ctx.ownsOrder = function (o, user, phone) {
+    return !!o && ((user && (o.user_id && o.user_id === user.id || ctx.isFullAdmin(user))) ||
+      (!!phone && String(o.phone) === String(phone).trim()));
   };
 
   // ---------- 下單 ----------
   function parseItems(raw) {
     if (!Array.isArray(raw) || !raw.length) throw ctx.error('BAD_REQUEST', '購物車是空的');
     if (raw.length > 30) throw ctx.error('BAD_REQUEST', '品項太多');
-    var merged = {};
+    var merged = Object.create(null);   // 沒有原型：product_id 是 "__proto__" 也只是一般的鍵
     raw.forEach(function (it) {
       var id = ctx.text(it && it.product_id, '商品編號', { max: 20 });
       merged[id] = (merged[id] || 0) + ctx.int(it.qty, '數量', 1, ctx.config.maxQtyPerItem);
     });
-    return Object.keys(merged).map(function (id) {
+    var lines = Object.keys(merged).map(function (id) {
       if (merged[id] > ctx.config.maxQtyPerItem) throw ctx.error('BAD_REQUEST', '單一商品最多 ' + ctx.config.maxQtyPerItem + ' 件');
       return { product_id: id, qty: merged[id] };
     });
+    if (!lines.length) throw ctx.error('BAD_REQUEST', '購物車是空的');
+    return lines;
+  }
+
+  /**
+   * 下單限流（只在 Live 模式由 config 開啟；瀏覽器 Demo 的資料只在自己電腦上，不需要）：
+   *   orderRateMax       全站每 10 分鐘最多幾張新訂單（GAS 拿不到客人 IP，只能做全站上限）
+   *   maxPendingPerPhone 同一支手機最多同時有幾張待付款訂單
+   * 搭配 expirePendingOrders 讓未付款訂單過期回補庫存，避免有人用大量未付款訂單把庫存鎖死。
+   */
+  function checkOrderRate() {
+    var max = Number(ctx.config.orderRateMax) || 0;
+    if (max && ctx.deps.counter && ctx.deps.counter.incr('order:create', 600) > max) {
+      throw ctx.error('TOO_MANY_REQUESTS', '目前下單人數較多，請稍後再試');
+    }
+  }
+  function checkPendingPerPhone(phone) {
+    var max = Number(ctx.config.maxPendingPerPhone) || 0;
+    if (!max) return;
+    var n = ctx.repo.list('orders').filter(function (o) { return String(o.phone) === phone && o.status === S.PENDING; }).length;
+    if (n >= max) throw ctx.error('CONFLICT', '這支手機已有 ' + n + ' 張待付款訂單，請先付款或取消後再下單');
   }
 
   ctx.route('createOrder', 'public', function (req, user, meta) {
@@ -138,6 +180,8 @@ ShopModules.push(function (ctx) {
       // 1. 冪等：同一個 requestId 只會建立一筆訂單
       var dup = ctx.find('orders', 'request_id', requestId);
       if (dup) return { order: dup, duplicated: true };
+      checkOrderRate();                     // 冪等重送不算次數，所以放在查重之後
+      checkPendingPerPhone(customer.phone);
 
       // 2. 在鎖內讀取最新庫存並檢查（價格一律用資料庫的）
       var products = lines.map(function (l) {
@@ -174,10 +218,29 @@ ShopModules.push(function (ctx) {
       return { order: order, duplicated: false };
     });
 
-    var view = ctx.orderView(created.order, { full: true });
+    // 冪等命中時，只有原訂單本人（同一會員或同一支手機）才拿得到完整收件資料
+    var full = !created.duplicated || ctx.ownsOrder(created.order, user, customer.phone);
+    var view = ctx.orderView(created.order, { full: full });
     if (!created.duplicated) ctx.publish('order:created', { order: view });
     return { order: view, duplicated: created.duplicated };
   });
+
+  /**
+   * 未付款訂單逾時自動取消並回補庫存（GAS 每小時觸發器呼叫）。
+   * created_at 是台北時間字串，可以直接和同格式的截止時間比大小。
+   */
+  ctx.expirePendingOrders = function (hours) {
+    var cutoff = new Date(ctx.now().getTime() + 8 * 3600 * 1000 - hours * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+    var expired = [];
+    ctx.repo.list('orders').forEach(function (o) {
+      if (o.status !== S.PENDING || String(o.created_at) >= cutoff) return;
+      try {
+        ctx.transitionOrder(o.order_id, S.CANCELLED, { type: 'system', name: '系統' }, '超過 ' + hours + ' 小時未付款，自動取消');
+        expired.push(o.order_id);
+      } catch (e) { if (ctx.deps.logError) ctx.deps.logError(e, { expire: o.order_id }); }
+    });
+    return expired;
+  };
 
   ctx.route('myOrders', 'member', function (req, user) {
     var orders = ctx.repo.list('orders')

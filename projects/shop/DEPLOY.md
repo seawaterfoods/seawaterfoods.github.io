@@ -32,7 +32,9 @@ clasp push                           # 會覆蓋該專案現有的程式碼
 
 在 Apps Script 編輯器選擇函式 `setup` → 執行 → 依提示授權。完成後執行紀錄會顯示試算表網址。
 
-`setup()` 會：建立試算表、產生 `JWT_SECRET` 與 `TELEGRAM_WEBHOOK_SECRET`、寫入示範資料、安裝每日 04:00 自動重置。重複執行是安全的。
+`setup()` 會：建立試算表、產生 `JWT_SECRET` 與 `TELEGRAM_WEBHOOK_SECRET`、寫入示範資料、安裝兩個觸發器（每日 04:00 自動重置、每小時取消逾時未付款的訂單）。重複執行是安全的。
+
+> Live 模式的示範管理員是**唯讀**（`demo-admin`）：登入畫面公開了管理員帳密，所以 GAS 端一律降級，個資遮罩、不能寫入。要改資料請直接編輯試算表，或在瀏覽器 Demo 模式操作。
 
 ## 4. 部署 Web App
 
@@ -59,6 +61,8 @@ clasp deploy -i <部署 ID> -d "這次改了什麼"          # 更新既有部�
 
 也可以在編輯器「管理部署作業」→ 編輯 → 版本選「新版本」。
 
+> 這次更新新增了每小時的 `expirePendingOrders` 觸發器。從舊版升級時，推送後在編輯器執行一次 `installTriggers`（或再執行一次 `setup`）。
+
 > ⚠️ 推送前先確認 `appsscript.json` 沒有被改回預設值。這個檔案要有 `webapp`（`executeAs: USER_DEPLOYING`、`access: ANYONE_ANONYMOUS`）、四項 `oauthScopes` 與 `timeZone: Asia/Taipei`；缺了 `webapp` 的話，部署後網址會顯示「找不到網頁」。
 
 不要用 `clasp deploy` 不加 `-i`，那會建立新部署、產生新網址，`config.js` 的 `apiUrl` 和 Telegram Webhook 都得跟著改。
@@ -73,6 +77,9 @@ clasp deploy -i <部署 ID> -d "這次改了什麼"          # 更新既有部�
 | `MAIL_ENABLED` | 設為 `true` 才會真的寄信（個人帳號每日約 100 封上限） |
 | `TELEGRAM_BOT_TOKEN` | 向 @BotFather 建立 Bot 取得 |
 | `TELEGRAM_ADMIN_CHAT` | 轉真人時通知誰（你自己的 chat id） |
+| `TELEGRAM_AGENT_REPLY` | 設為 `true` 才把後台客服回覆轉發到 Telegram（預設關閉；Live 的示範管理員是唯讀，本來就不能回覆） |
+| `ORDER_RATE_MAX` | 全站每 10 分鐘最多幾張新訂單，預設 30 |
+| `ORDER_EXPIRE_HOURS` | 未付款訂單幾小時後自動取消並回補庫存，預設 2 |
 
 設定後可以執行：
 
@@ -94,5 +101,5 @@ backend/
    ├─ main.js             doGet / doPost、Telegram Webhook
    ├─ integrations.js     鎖、計數器、LLM、MailApp、Telegram、getService()
    ├─ sheet-repo.js       Google Sheets Repository
-   └─ setup.js            setup、dailyReset、setTelegramWebhook、testLlm、showStatus
+   └─ setup.js            setup、dailyReset、expirePendingOrders、installTriggers、setTelegramWebhook、testLlm、showStatus
 ```

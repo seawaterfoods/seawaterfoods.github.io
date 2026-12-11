@@ -81,6 +81,8 @@ ctx.route('adminChatReply', 'admin', function (req, user) {
 
 **Visitor identity:** the browser generates a 96-bit random visitor ID with `crypto.getRandomValues()` and keeps it in localStorage; it works as the conversation's pass. IDs starting with `tg_` are reserved for Telegram and only the server (`meta.trusted`) may use them, so nobody can hijack a Telegram user's conversation.
 
+**Replies to Telegram customers**: by default an admin reply is only saved to the conversation and isn't forwarded to Telegram (set `TELEGRAM_AGENT_REPLY=true` to forward it). The Live demo admin is read-only and can't take over chats.
+
 ## Java Equivalent
 
 Production systems usually push in real time over WebSocket (STOMP):

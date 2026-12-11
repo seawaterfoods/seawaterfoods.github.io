@@ -83,6 +83,8 @@ ctx.route('adminChatReply', 'admin', function (req, user) {
 
 **訪客身分**：訪客代碼由瀏覽器用 `crypto.getRandomValues()` 產生 96 位元隨機值，存在 localStorage，等同這段對話的通行碼。`tg_` 開頭的代碼保留給 Telegram，只有伺服器端（`meta.trusted`）可以使用，避免有人冒用 Telegram 使用者的對話。
 
+**Telegram 客人的回覆**：管理員回覆預設只寫進對話紀錄，不轉發到 Telegram（`TELEGRAM_AGENT_REPLY=true` 才轉發）。Live 模式的示範管理員是唯讀，不能接手對話。
+
 ## Java 對照
 
 正式系統通常用 WebSocket（STOMP）即時推播：

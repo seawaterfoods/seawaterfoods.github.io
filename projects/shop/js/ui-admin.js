@@ -24,14 +24,14 @@ var Admin = (function () {
     el.innerHTML =
       '<div class="panel-h"><div class="bar"><b style="font-size:18px">🧰 ' + T('管理後台') + '</b>' + UI.help('admin', '管理後台實作') +
       '<span class="spacer"></span><button class="top-btn" data-admin-close>← ' + T('回到商店') + '</button></div></div>' +
-      '<div class="panel-b"><div class="tabs" id="adminTabs"></div><div id="adminBody"></div></div>';
+      '<div class="panel-b"><div id="adminRo"></div><div class="tabs" id="adminTabs"></div><div id="adminBody"></div></div>';
     document.body.appendChild(el);
     el.addEventListener('click', onClick);
     el.addEventListener('submit', function (e) { e.preventDefault(); });
   }
 
   function open(which) {
-    if (!UI.state.user || UI.state.user.role !== 'admin') {
+    if (!UI.isAdmin()) {
       return Auth.openLogin('login', function () { UI.closeAll(); open(which); });
     }
     ensurePanel();
@@ -48,6 +48,10 @@ var Admin = (function () {
   }
 
   function render() {
+    var ro = UI.readOnly();
+    $('admin').classList.toggle('readonly', ro);
+    $('adminRo').innerHTML = ro ? '<div class="msg info" style="margin:0 0 12px">🔒 ' +
+      T('Live 示範管理員為唯讀：姓名、手機、地址、Email 已遮罩，不能修改訂單、商品、回覆客服或重置資料。想完整操作請切到 Demo 模式（資料只存在你的瀏覽器）。') + '</div>' : '';
     var tabs = TABS.slice(0, 3).concat(extraTabs, TABS.slice(3));
     $('adminTabs').innerHTML = tabs.map(function (t) {
       return '<button class="' + (t.id === tab ? 'on' : '') + '" data-admin-tab="' + t.id + '">' + T(t.label) + '</button>';
@@ -165,7 +169,7 @@ var Admin = (function () {
         (st === '已取消' ? T('取消') : '→ ' + T(st)) + '</button>';
     }).join(' ');
     return '<tr><td><details><summary><b>' + esc(o.order_id) + '</b></summary>' +
-      '<div class="stock">' + esc(o.address) + '<br>' + esc(o.email || T('（無 Email）')) + (o.note ? '<br>' + T('備註：') + esc(o.note) : '') + '</div>' +
+      '<div class="stock">' + (UI.readOnly() ? T('（地址、Email 已遮罩）') : esc(o.address) + '<br>' + esc(o.email || T('（無 Email）'))) + (o.note ? '<br>' + T('備註：') + esc(o.note) : '') + '</div>' +
       '<ul style="margin:6px 0;padding-left:18px">' + o.items.map(function (i) { return '<li>' + esc(I18n.productName(i.name)) + ' × ' + i.qty + '</li>'; }).join('') + '</ul>' +
       (o.payments.length ? '<div class="stock">' + T('付款紀錄：') + o.payments.map(function (p) {
         return esc(p.at + ' ' + p.card + ' ' + T(p.result));
@@ -271,6 +275,11 @@ var Admin = (function () {
   // ---------- 系統 ----------
   function renderSystem() {
     var actions = Api.getMode() === 'demo' ? Api.demoService().actions() : null;
+    if (UI.readOnly()) {
+      $('adminBody').innerHTML = '<div class="card" style="padding:16px"><p class="stock" style="margin:0">' +
+        T('重置示範資料與併發下單測試會修改資料，Live 示範管理員不能執行。請切到 Demo 模式體驗；Live 模式每日凌晨會自動重置。') + '</p></div>';
+      return;
+    }
     $('adminBody').innerHTML =
       '<div class="grid" style="padding:0;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">' +
       '<div class="card" style="padding:16px"><h3 style="margin-top:0">♻️ ' + T('重置示範資料') + ' ' + UI.help('reset') + '</h3>' +
@@ -345,7 +354,7 @@ var Admin = (function () {
     });
     UI.on('auth:changed', function (u) {
       Auth.renderTop();
-      if ((!u || u.role !== 'admin') && $('admin') && $('admin').classList.contains('on')) close();
+      if (!UI.isAdmin(u) && $('admin') && $('admin').classList.contains('on')) close();
     });
     Auth.renderTop();
   }

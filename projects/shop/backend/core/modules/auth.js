@@ -33,16 +33,24 @@ ShopModules.push(function (ctx) {
   // ---------- Token ----------
   function nowSec() { return Math.floor(ctx.now().getTime() / 1000); }
 
+  /**
+   * Live 模式（config.readOnlyAdmin）沒有私密的管理員帳號：示範管理員的帳密寫在登入畫面上，
+   * 所以一律降為唯讀的 demo-admin。驗證 token 時也再降一次，部署前簽出的舊 token 一樣只剩唯讀。
+   */
+  function effectiveRole(role) {
+    return role === 'admin' && ctx.config.readOnlyAdmin ? 'demo-admin' : role;
+  }
+
   function issueToken(user) {
     var iat = nowSec();
     return ShopJwt.sign({
-      sub: user.id, role: user.role, name: user.name, email: user.email,
+      sub: user.id, role: effectiveRole(user.role), name: user.name, email: user.email,
       iat: iat, exp: iat + ctx.config.tokenTtlSec, jti: ctx.randomHex(12)
     }, ctx.deps.secret);
   }
 
   function userView(u) {
-    return { id: u.id, email: u.email, name: u.name, phone: u.phone, role: u.role };
+    return { id: u.id, email: u.email, name: u.name, phone: u.phone, role: effectiveRole(u.role) };
   }
 
   function authResult(user) {
@@ -57,7 +65,7 @@ ShopModules.push(function (ctx) {
   ctx.setAuthenticator(function (token, strict) {
     try {
       var p = ShopJwt.verify(token, ctx.deps.secret, nowSec());
-      return { id: p.sub, role: p.role, name: p.name, email: p.email };
+      return { id: p.sub, role: effectiveRole(p.role), name: p.name, email: p.email };
     } catch (e) {
       if (strict) throw ctx.error('UNAUTHORIZED', '登入已失效（' + e.message + '），請重新登入');
       return null;

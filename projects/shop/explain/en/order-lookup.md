@@ -55,6 +55,8 @@ ctx.route('myOrders', 'member', function (req, user) {
 
 Order numbers are `SW` + date + 4 random hex digits, e.g. `SW20261205A3F9`. They aren't sequential, so you can't work out someone else's from your own.
 
+**Stopping order-number guessing**: lookup, cancel and pay with a mobile number all go through `loadOwnedOrder`. Ten wrong guesses for the same mobile within 15 minutes return 429, and order numbers are `SW + date + 8 hex digits` (about 4.3 billion per day), so they can't be guessed.
+
 ## Java Equivalent
 
 ```java

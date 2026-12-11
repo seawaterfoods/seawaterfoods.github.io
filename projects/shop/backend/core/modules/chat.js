@@ -383,7 +383,8 @@ ShopModules.push(function (ctx) {
   });
 
   // ---------- 後台：對話 ----------
-  ctx.route('adminChatSessions', 'admin', function () {
+  ctx.route('adminChatSessions', 'admin', function (req, user) {
+    var full = ctx.isFullAdmin(user);
     var msgs = ctx.repo.list('chat_messages');
     var sessions = ctx.repo.list('chat_sessions')
       .sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); })
@@ -391,29 +392,38 @@ ShopModules.push(function (ctx) {
       .map(function (s) {
         var last = null;
         msgs.forEach(function (m) { if (m.visitor_id === s.visitor_id && m.role !== 'system') last = m; });
-        return { visitorId: s.visitor_id, name: s.name, channel: s.channel, mode: s.mode, unread: Number(s.unread || 0),
-          updated_at: s.updated_at, last: last ? last.content.slice(0, 40) : '' };
+        return { visitorId: s.visitor_id, name: full ? s.name : ctx.maskName(s.name), channel: s.channel, mode: s.mode, unread: Number(s.unread || 0),
+          updated_at: s.updated_at, last: last ? (full ? last.content : ctx.redactText(last.content)).slice(0, 40) : '' };
       });
     return { sessions: sessions };
   });
 
-  ctx.route('adminChatMessages', 'admin', function (req) {
+  ctx.route('adminChatMessages', 'admin', function (req, user) {
+    var full = ctx.isFullAdmin(user);
     var visitorId = ctx.text(req.visitorId, '訪客代碼', { pattern: VISITOR });
     var s = session(visitorId);
     if (!s) throw ctx.error('NOT_FOUND', '查無此對話');
-    if (Number(s.unread)) touch(visitorId, { unread: 0 });
-    return { session: { visitorId: s.visitor_id, name: s.name, channel: s.channel, mode: s.mode },
-      messages: messagesOf(visitorId).slice(-100).map(function (m) { return msgView(m, true); }) };
+    if (full && Number(s.unread)) touch(visitorId, { unread: 0 });   // 唯讀不改資料（連未讀數也不動）
+    return { session: { visitorId: s.visitor_id, name: full ? s.name : ctx.maskName(s.name), channel: s.channel, mode: s.mode },
+      messages: messagesOf(visitorId).slice(-100).map(function (m) {
+        var v = msgView(m, true);
+        if (!full) v.content = ctx.redactText(v.content);   // 客人可能在對話裡打出手機、Email
+        return v;
+      }) };
   });
 
+  /**
+   * 客服回覆預設不轉發到 Telegram（config.telegramAgentReply 才開）：
+   * 避免任何拿到後台的人用店家的 Bot 對真實使用者發訊息。Telegram 客人可以回網頁看回覆。
+   */
   function sendToChannel(s, text) {
-    if (s.channel === 'telegram' && ctx.deps.telegramSend) {
+    if (s.channel === 'telegram' && ctx.deps.telegramSend && ctx.config.telegramAgentReply) {
       try { ctx.deps.telegramSend(s.visitor_id.replace(/^tg_/, ''), text); }
       catch (e) { if (ctx.deps.logError) ctx.deps.logError(e); }
     }
   }
 
-  ctx.route('adminChatReply', 'admin', function (req, user) {
+  ctx.route('adminChatReply', 'admin-write', function (req, user) {
     var visitorId = ctx.text(req.visitorId, '訪客代碼', { pattern: VISITOR });
     var text = ctx.text(req.message, '訊息', { max: 1000 });
     var s = session(visitorId);
@@ -424,7 +434,7 @@ ShopModules.push(function (ctx) {
     return { message: msgView(m, true) };
   });
 
-  ctx.route('adminChatRelease', 'admin', function (req) {
+  ctx.route('adminChatRelease', 'admin-write', function (req) {
     var visitorId = ctx.text(req.visitorId, '訪客代碼', { pattern: VISITOR });
     var s = session(visitorId);
     if (!s) throw ctx.error('NOT_FOUND', '查無此對話');
@@ -435,24 +445,46 @@ ShopModules.push(function (ctx) {
   });
 
   // ---------- 後台：AI 追蹤 ----------
-  function traceSummary(r) {
-    return { trace_id: r.trace_id, visitor_id: r.visitor_id, channel: r.channel, user_text: r.user_text, reply: r.reply,
+  function traceSummary(r, full) {
+    var red = full ? function (x) { return x; } : ctx.redactText;
+    return { trace_id: r.trace_id, visitor_id: r.visitor_id, channel: r.channel, user_text: red(r.user_text), reply: red(r.reply),
       status: r.status, llm_calls: Number(r.llm_calls) || 0, tools_used: String(r.tools_used || '').split(',').filter(Boolean),
       total_ms: Number(r.total_ms) || 0, tokens_in: Number(r.tokens_in) || 0, tokens_out: Number(r.tokens_out) || 0,
       model: r.model, created_at: r.created_at };
   }
 
-  ctx.route('adminTraces', 'admin', function (req) {
+  ctx.route('adminTraces', 'admin', function (req, user) {
+    var full = ctx.isFullAdmin(user);
     var rows = ctx.repo.list('ai_traces');
     if (req.visitorId) rows = rows.filter(function (r) { return r.visitor_id === req.visitorId; });
-    return { traces: rows.slice(-60).reverse().map(traceSummary) };
+    return { traces: rows.slice(-60).reverse().map(function (r) { return traceSummary(r, full); }) };
   });
 
-  ctx.route('adminTrace', 'admin', function (req) {
+  /** 唯讀：追蹤步驟裡工具參數的收件資料整欄遮罩，其餘字串再遮手機與 Email */
+  var PII_KEYS = { phone: 1, address: 1, email: 1, customer_name: 1 };
+  function redactDeep(v, key) {
+    if (PII_KEYS[key] && v !== '' && v != null && typeof v !== 'object') return '●●●';
+    if (typeof v === 'string') {
+      // 工具參數與回傳值是 JSON 字串：解析後逐欄遮罩
+      if (/^\s*[{\[]/.test(v)) { try { return JSON.stringify(redactDeep(JSON.parse(v))); } catch (e) { /* 不是 JSON */ } }
+      return ctx.redactText(v);
+    }
+    if (Array.isArray(v)) return v.map(function (x) { return redactDeep(x); });
+    if (v && typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = redactDeep(v[k], k); });
+      return o;
+    }
+    return v;
+  }
+
+  ctx.route('adminTrace', 'admin', function (req, user) {
     var r = ctx.find('ai_traces', 'trace_id', ctx.text(req.trace_id, '追蹤編號', { max: 40 }));
     if (!r) throw ctx.error('NOT_FOUND', '查無此追蹤紀錄');
-    var out = traceSummary(r);
+    var full = ctx.isFullAdmin(user);
+    var out = traceSummary(r, full);
     try { out.steps = JSON.parse(r.steps); } catch (e) { out.steps = []; }
+    if (!full) out.steps = redactDeep(out.steps);
     return { trace: out };
   });
 

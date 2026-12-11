@@ -187,12 +187,17 @@ export default (test, { createTestService, assert }) => {
     assert.equal(call('chat', { visitorId: V, message: 'hi' }).code, 'TOO_MANY_REQUESTS');
   });
 
-  test('chat：Telegram 轉真人通知店家，管理員回覆送回 Telegram', () => {
+  test('chat：Telegram 轉真人通知店家；管理員回覆預設不轉發到 Telegram，開啟 telegramAgentReply 才轉發', () => {
     const { call, service, sent } = createTestService({ config: { telegramAdminChat: '999' } });
     service.handle({ action: 'chat', visitorId: 'tg_987654321', name: 'Amy', message: '/human' }, { trusted: true, channel: 'telegram' });
     assert.ok(sent.telegram.some(m => m.chatId === '999' && m.text.startsWith('【店家通知】')));
     call('adminChatReply', { token: admin(call), visitorId: 'tg_987654321', message: '您好' });
-    assert.ok(sent.telegram.some(m => m.chatId === '987654321' && m.text.includes('您好')));
+    assert.ok(!sent.telegram.some(m => m.chatId === '987654321'));
+
+    const on = createTestService({ config: { telegramAgentReply: true } });
+    on.service.handle({ action: 'chat', visitorId: 'tg_987654321', name: 'Amy', message: '/human' }, { trusted: true, channel: 'telegram' });
+    on.call('adminChatReply', { token: admin(on.call), visitorId: 'tg_987654321', message: '您好' });
+    assert.ok(on.sent.telegram.some(m => m.chatId === '987654321' && m.text.includes('您好')));
   });
 
   test('chat：會員呼叫後台客服與追蹤 API 得到 403', () => {

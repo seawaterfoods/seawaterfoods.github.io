@@ -12,6 +12,9 @@
  *   TELEGRAM_ADMIN_CHAT       轉真人時通知的 chat id（選用）
  *   TELEGRAM_WEBHOOK_SECRET   Webhook 網址上的驗證參數（setup() 自動產生）
  *   WEB_APP_URL               部署後的 /exec 網址（設定 Telegram Webhook 用）
+ *   ORDER_RATE_MAX            全站每 10 分鐘最多幾張新訂單（預設 30）
+ *   ORDER_EXPIRE_HOURS        未付款訂單幾小時後自動取消（預設 2）
+ *   TELEGRAM_AGENT_REPLY      true 才把後台客服回覆轉發到 Telegram（預設關閉）
  */
 // 預設模型取自 linyork/customer-service 在 2026/11/22 的實測（有支援工具呼叫、速度可接受）。
 // NVIDIA 的模型目錄會變動，部署後請先執行 testLlm()，不行就在 Script Properties 改 NVIDIA_MODEL。
@@ -186,7 +189,16 @@ function gasDeps() {
     timeLeftMs: gasTimeLeftMs,
     llmModels: function () { var m = gasModels(); return m.main + '（備援 ' + m.fallback + '）'; },
     logError: function (e, ctx) { console.error(e && e.stack || e, JSON.stringify(ctx || {}).slice(0, 500)); },
-    config: { telegramAdminChat: props.getProperty('TELEGRAM_ADMIN_CHAT') || '' }
+    config: {
+      telegramAdminChat: props.getProperty('TELEGRAM_ADMIN_CHAT') || '',
+      // Live 是公開網站、示範管理員帳密公開：管理員一律唯讀（個資遮罩、不能寫入）
+      readOnlyAdmin: true,
+      // 下單限流：全站每 10 分鐘上限、同一支手機的待付款訂單上限（未付款訂單另由 expirePendingOrders 過期）
+      orderRateMax: Number(props.getProperty('ORDER_RATE_MAX')) || 30,
+      maxPendingPerPhone: 3,
+      // 客服回覆轉發到 Telegram：預設關閉
+      telegramAgentReply: props.getProperty('TELEGRAM_AGENT_REPLY') === 'true'
+    }
   };
   if (props.getProperty('NVIDIA_API_KEY')) deps.llm = gasLlm;
   return deps;

@@ -78,6 +78,11 @@ var UI = (function () {
     });
   }
 
+  /** 管理員（含 Live 模式的唯讀示範管理員 demo-admin） */
+  function isAdmin(u) { u = u === undefined ? state.user : u; return !!u && (u.role === 'admin' || u.role === 'demo-admin'); }
+  /** 唯讀示範管理員：後台個資遮罩、不能寫入（伺服器端也會擋，這裡只是不顯示按鈕） */
+  function readOnly(u) { u = u === undefined ? state.user : u; return !!u && u.role === 'demo-admin'; }
+
   function errorHtml(e) { return '<div class="msg err">' + esc(T(e.message || e)) + '</div>'; }
 
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
@@ -85,6 +90,6 @@ var UI = (function () {
   return {
     $: $, esc: esc, money: money, store: store, toast: toast,
     on: on, emit: emit, help: help, drawer: drawer, drawerIs: drawerIs, modal: modal,
-    closeAll: closeAll, busy: busy, errorHtml: errorHtml, state: state
+    closeAll: closeAll, busy: busy, errorHtml: errorHtml, state: state, isAdmin: isAdmin, readOnly: readOnly
   };
 })();

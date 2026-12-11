@@ -1,6 +1,6 @@
 # Telegram Bot
 
-同一套客服也可以在 Telegram 上使用。Bot 收到的訊息由 GAS 處理，和網站客服共用對話紀錄、AI 回覆與真人接手。管理員在網站後台回覆 Telegram 使用者時，訊息會送回 Telegram。
+同一套客服也可以在 Telegram 上使用。Bot 收到的訊息由 GAS 處理，和網站客服共用對話紀錄、AI 回覆與真人接手。管理員在網站後台的回覆，預設不會轉發到 Telegram（開啟 `TELEGRAM_AGENT_REPLY` 才會）。
 
 Telegram 只在 Live 模式（部署 GAS 後）可用，Demo 模式沒有伺服器可以接收 Webhook。
 
@@ -67,6 +67,8 @@ UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/setWebhook', {
 ```
 
 轉真人時也可以通知值班人員：在 Script Properties 設定 `TELEGRAM_ADMIN_CHAT`，訪客輸入 `/human` 就會收到「🙋 某某要求真人客服」。
+
+**客服回覆預設不轉發到 Telegram**：後台的客服回覆只有在 Script Property `TELEGRAM_AGENT_REPLY=true` 時才送回 Telegram。避免任何拿到後台的人用店家的 Bot 對真實使用者發訊息；Live 模式的示範管理員本來就是唯讀，不能回覆。
 
 ## Java 對照
 

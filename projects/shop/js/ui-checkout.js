@@ -41,6 +41,8 @@ var Checkout = (function () {
       owner: 'checkout', title: '填寫收件資料', help: 'checkout',
       body:
         (u.name ? '<div class="msg info">' + T('以會員「{name}」身分下單', { name: esc(u.name) }) + '</div>' : '<div class="msg info">' + T('訪客結帳') + '</div>') +
+        // 公開的技術示範：Live 模式的訂單存在公開示範資料庫，提醒不要填真實個資
+        '<div class="msg warn" role="note">⚠️ ' + T('這是技術示範網站，請勿填寫真實個資（姓名、手機、地址、Email）。資料可能被其他訪客看到，也不會實際出貨。') + '</div>' +
         '<form id="coForm">' +
         '<label class="f">' + T('收件人姓名') + '</label><input class="field" name="customer_name" required maxlength="30" value="' + esc(saved.customer_name || u.name || '') + '">' +
         '<label class="f">' + T('手機') + '</label><input class="field" name="phone" required inputmode="tel" placeholder="09xxxxxxxx" value="' + esc(saved.phone || u.phone || '') + '">' +
