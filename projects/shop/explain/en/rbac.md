@@ -67,6 +67,8 @@ ctx.route('adminSetStatus', 'admin-write', handler);  // full admin only
 if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
 ```
 
+The one exception is the **owner account**: its email and password live only in GAS Script Properties (`OWNER_EMAIL`, `OWNER_PASSWORD`). Login checks them directly, the issued token has `sub` `U-OWNER`, and the downgrade skips it. Without an owner configured, a token claiming `U-OWNER` is still read-only, and nobody can register the owner email.
+
 In browser Demo mode the data lives only on your own machine, so the setting stays off and the admin keeps full access.
 
 ## Java Equivalent

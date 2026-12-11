@@ -67,6 +67,8 @@ ctx.route('adminSetStatus', 'admin-write', handler);  // 只限完整管理員
 if (route.access === 'admin-write' && !ctx.isFullAdmin(user)) throw ctx.error('FORBIDDEN', 'Live 示範管理員為唯讀，不能修改資料');
 ```
 
+唯一例外是**店主帳號**：Email 與密碼只存在 GAS 的 Script Properties（`OWNER_EMAIL`、`OWNER_PASSWORD`），登入時直接比對屬性，簽出的 token `sub` 是 `U-OWNER`，降級時會跳過它。沒有設定店主時，就算有人偽造 `sub: U-OWNER` 也簽不出合法 token；別人也不能用店主 Email 註冊。
+
 瀏覽器 Demo 模式的資料只在自己電腦上，不開這個設定，維持完整管理員。
 
 ## Java 對照

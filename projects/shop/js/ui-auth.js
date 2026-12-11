@@ -45,7 +45,7 @@ var Auth = (function () {
       '<button class="' + (tab === 'register' ? 'on' : '') + '" data-auth-tab="register">' + T('註冊') + '</button></div>';
     if (tab === 'login') {
       body +=
-        '<form id="loginForm"><label class="f">Email</label><input class="field" name="email" type="email" autocomplete="username" required>' +
+        '<form id="loginForm"><label class="f">Email</label><input class="field" name="email" type="text" inputmode="email" autocomplete="username" required>' +
         '<label class="f">' + T('密碼') + ' ' + UI.help('password', '密碼如何儲存') + '</label>' +
         '<input class="field" name="password" type="password" autocomplete="current-password" required>' +
         '<button class="primary" type="submit">' + T('登入') + '</button><div id="authMsg"></div></form>';

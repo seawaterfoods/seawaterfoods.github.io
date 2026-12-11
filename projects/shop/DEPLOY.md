@@ -34,7 +34,7 @@ clasp push                           # 會覆蓋該專案現有的程式碼
 
 `setup()` 會：建立試算表、產生 `JWT_SECRET` 與 `TELEGRAM_WEBHOOK_SECRET`、寫入示範資料、安裝兩個觸發器（每日 04:00 自動重置、每小時取消逾時未付款的訂單）。重複執行是安全的。
 
-> Live 模式的示範管理員是**唯讀**（`demo-admin`）：登入畫面公開了管理員帳密，所以 GAS 端一律降級，個資遮罩、不能寫入。要改資料請直接編輯試算表，或在瀏覽器 Demo 模式操作。
+> Live 模式的示範管理員是**唯讀**（`demo-admin`）：登入畫面公開了管理員帳密，所以 GAS 端一律降級，個資遮罩、不能寫入。要在線上完整管理，請設定 `OWNER_EMAIL`、`OWNER_PASSWORD`（見第 6 節）建立店主帳號。
 
 ## 4. 部署 Web App
 
@@ -78,6 +78,7 @@ clasp deploy -i <部署 ID> -d "這次改了什麼"          # 更新既有部�
 | `TELEGRAM_BOT_TOKEN` | 向 @BotFather 建立 Bot 取得 |
 | `TELEGRAM_ADMIN_CHAT` | 轉真人時通知誰（你自己的 chat id） |
 | `TELEGRAM_AGENT_REPLY` | 設為 `true` 才把後台客服回覆轉發到 Telegram（預設關閉；Live 的示範管理員是唯讀，本來就不能回覆） |
+| `OWNER_EMAIL`、`OWNER_PASSWORD` | 店主帳號：Live 模式唯一有完整管理權限的帳號（示範管理員都是唯讀）。兩個都設才啟用，帳號不必是 Email 格式（例如 `admin`）。⚠️ 帳密太簡單會被猜中，等於公開完整管理權限與客人個資；改密碼直接改屬性，每日重置不影響 |
 | `ORDER_RATE_MAX` | 全站每 10 分鐘最多幾張新訂單，預設 30 |
 | `ORDER_EXPIRE_HOURS` | 未付款訂單幾小時後自動取消並回補庫存，預設 2 |
 

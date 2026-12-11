@@ -34,23 +34,43 @@ ShopModules.push(function (ctx) {
   function nowSec() { return Math.floor(ctx.now().getTime() / 1000); }
 
   /**
-   * Live 模式（config.readOnlyAdmin）沒有私密的管理員帳號：示範管理員的帳密寫在登入畫面上，
-   * 所以一律降為唯讀的 demo-admin。驗證 token 時也再降一次，部署前簽出的舊 token 一樣只剩唯讀。
+   * Live 模式（config.readOnlyAdmin）：示範管理員的帳密寫在登入畫面上，所以一律降為唯讀的 demo-admin。
+   * 驗證 token 時也再降一次，部署前簽出的舊 token 一樣只剩唯讀。
+   * 唯一例外是店主帳號（config.owner，帳密只存在 GAS 的 Script Properties），保有完整管理權限。
    */
-  function effectiveRole(role) {
-    return role === 'admin' && ctx.config.readOnlyAdmin ? 'demo-admin' : role;
+  var OWNER_ID = 'U-OWNER';
+  function owner() {
+    var o = ctx.config.owner;
+    return o && o.email && o.password ? o : null;
+  }
+  function effectiveRole(role, id) {
+    if (role === 'admin' && ctx.config.readOnlyAdmin && !(id === OWNER_ID && owner())) return 'demo-admin';
+    return role;
+  }
+  function ownerRow(o) {
+    var salt = ctx.randomHex(32);
+    return {
+      id: OWNER_ID, email: o.email, name: o.name || '店主', phone: '', role: 'admin',
+      pass_salt: salt, pass_hash: hashPassword(o.password, salt), created_at: ctx.nowText()
+    };
+  }
+  /** 店主登入：密碼以 Script Property 為準（改屬性即換密碼）；資料表沒有這一列就補上（每日重置後也會由 seed 補回） */
+  function ownerUser(o) {
+    var u = ctx.find('users', 'id', OWNER_ID);
+    if (!u) { u = ownerRow(o); ctx.repo.insert('users', u); }
+    return u;
   }
 
   function issueToken(user) {
     var iat = nowSec();
     return ShopJwt.sign({
-      sub: user.id, role: effectiveRole(user.role), name: user.name, email: user.email,
+      sub: user.id, role: effectiveRole(user.role, user.id), name: user.name, email: user.email,
       iat: iat, exp: iat + ctx.config.tokenTtlSec, jti: ctx.randomHex(12)
     }, ctx.deps.secret);
   }
 
   function userView(u) {
-    return { id: u.id, email: u.email, name: u.name, phone: u.phone, role: effectiveRole(u.role) };
+    return { id: u.id, email: u.email, name: u.name, phone: u.phone, role: effectiveRole(u.role, u.id) };
   }
 
   function authResult(user) {
@@ -65,7 +85,7 @@ ShopModules.push(function (ctx) {
   ctx.setAuthenticator(function (token, strict) {
     try {
       var p = ShopJwt.verify(token, ctx.deps.secret, nowSec());
-      return { id: p.sub, role: effectiveRole(p.role), name: p.name, email: p.email };
+      return { id: p.sub, role: effectiveRole(p.role, p.sub), name: p.name, email: p.email };
     } catch (e) {
       if (strict) throw ctx.error('UNAUTHORIZED', '登入已失效（' + e.message + '），請重新登入');
       return null;
@@ -87,6 +107,7 @@ ShopModules.push(function (ctx) {
         pass_salt: salt, pass_hash: hashPassword(a.password, salt), created_at: now
       };
     });
+    if (owner()) data.users.push(ownerRow(owner()));
   });
 
   // ---------- Actions ----------
@@ -97,7 +118,7 @@ ShopModules.push(function (ctx) {
     var phone = ctx.text(req.phone, '手機', { pattern: PHONE });
 
     return ctx.withLock(function () {                 // 鎖住，避免同一 Email 同時註冊兩次
-      if (ctx.find('users', 'email', email)) throw ctx.error('CONFLICT', '此 Email 已註冊');
+      if (ctx.find('users', 'email', email) || (owner() && email === owner().email)) throw ctx.error('CONFLICT', '此 Email 已註冊');
       var salt = ctx.randomHex(32);
       var user = {
         id: 'U' + ctx.randomHex(10).toUpperCase(), email: email, name: name, phone: phone, role: 'member',
@@ -113,6 +134,15 @@ ShopModules.push(function (ctx) {
     var password = String(req.password || '');
     if (failCount(email) >= MAX_FAILS) {
       throw ctx.error('TOO_MANY_REQUESTS', '登入失敗次數過多，請 5 分鐘後再試');
+    }
+    var o = owner();
+    if (o && email === o.email) {
+      if (!ShopCrypto.safeEqual(password, o.password)) {
+        addFail(email);
+        throw ctx.error('UNAUTHORIZED', 'Email 或密碼錯誤');
+      }
+      clearFail(email);
+      return authResult(ownerUser(o));
     }
     var user = ctx.find('users', 'email', email);
     // 帳號不存在或密碼錯誤回同一個訊息，避免被用來探測哪些 Email 已註冊

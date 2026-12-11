@@ -15,6 +15,7 @@
  *   ORDER_RATE_MAX            全站每 10 分鐘最多幾張新訂單（預設 30）
  *   ORDER_EXPIRE_HOURS        未付款訂單幾小時後自動取消（預設 2）
  *   TELEGRAM_AGENT_REPLY      true 才把後台客服回覆轉發到 Telegram（預設關閉）
+ *   OWNER_EMAIL / OWNER_PASSWORD  店主帳號：Live 模式唯一有完整管理權限的帳號（帳號不一定要是 Email 格式）
  */
 // 預設模型取自 linyork/customer-service 在 2026/11/22 的實測（有支援工具呼叫、速度可接受）。
 // NVIDIA 的模型目錄會變動，部署後請先執行 testLlm()，不行就在 Script Properties 改 NVIDIA_MODEL。
@@ -171,6 +172,14 @@ function gasTelegramSend(chatId, text) {
   });
 }
 
+/** 店主帳號：帳號與密碼都設定才啟用（長度不限，由店主自行決定強度） */
+function gasOwner(props) {
+  var email = String(props.getProperty('OWNER_EMAIL') || '').trim().toLowerCase();
+  var password = String(props.getProperty('OWNER_PASSWORD') || '');
+  if (!email || !password) return null;
+  return { email: email, password: password };
+}
+
 function gasDeps() {
   var props = gasProps();
   var ssId = props.getProperty('SHEET_ID');
@@ -197,7 +206,8 @@ function gasDeps() {
       orderRateMax: Number(props.getProperty('ORDER_RATE_MAX')) || 30,
       maxPendingPerPhone: 3,
       // 客服回覆轉發到 Telegram：預設關閉
-      telegramAgentReply: props.getProperty('TELEGRAM_AGENT_REPLY') === 'true'
+      telegramAgentReply: props.getProperty('TELEGRAM_AGENT_REPLY') === 'true',
+      owner: gasOwner(props)
     }
   };
   if (props.getProperty('NVIDIA_API_KEY')) deps.llm = gasLlm;
