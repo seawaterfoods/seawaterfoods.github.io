@@ -23,12 +23,12 @@
     <button type="button" class="pill" data-help="demo-mode" title="Demo 模式：後端在你的瀏覽器裡執行">DEMO</button>
     <div class="spacer"></div>
     <div class="top-tools">
-      <button type="button" class="top-btn" id="clockBtn" title="把後端的時間撥到別的時候，試營業時間">🕒 示範時鐘</button>
-      <button type="button" class="help" data-help="demo-clock" title="示範時鐘" aria-label="示範時鐘">?</button>
-      <button type="button" class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
-      <button type="button" class="help" data-help="demo-mode" title="API 紀錄與 Demo 模式" aria-label="API 紀錄與 Demo 模式">?</button>
-      <button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
-      <button type="button" class="help" data-help="help" title="說明系統怎麼做" aria-label="說明系統怎麼做">?</button>
+      <span class="tool"><button type="button" class="top-btn" id="clockBtn" title="把後端的時間撥到別的時候，試營業時間">🕒 示範時鐘</button>
+        <button type="button" class="help" data-help="demo-clock" title="示範時鐘" aria-label="示範時鐘">?</button></span>
+      <span class="tool"><button type="button" class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
+        <button type="button" class="help" data-help="demo-mode" title="API 紀錄與 Demo 模式" aria-label="API 紀錄與 Demo 模式">?</button></span>
+      <span class="tool"><button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
+        <button type="button" class="help" data-help="help" title="說明系統怎麼做" aria-label="說明系統怎麼做">?</button></span>
     </div>
   </div>
 </header>
@@ -62,8 +62,10 @@
         <button type="button" class="chip" data-place="none" aria-pressed="false">🚫 不給位置</button>
         <button type="button" class="help" data-help="fallback" title="不給位置或附近沒有店：保底結果" aria-label="保底結果">?</button>
       </div>
-      <button type="button" class="draw-btn" id="drawBtn">搖一支籤</button>
-      <button type="button" class="help" data-help="draw-engine" title="抽選引擎怎麼抽" aria-label="抽選引擎怎麼抽">?</button>
+      <div class="draw-row">
+        <button type="button" class="draw-btn" id="drawBtn">搖一支籤</button>
+        <button type="button" class="help" data-help="draw-engine" title="抽選引擎怎麼抽" aria-label="抽選引擎怎麼抽">?</button>
+      </div>
       <div class="who" id="who"><b>免登入</b>，每個人都是遊客。抽選結果不會存起來，示範資料只在你的瀏覽器裡。每分鐘最多抽 20 次。
         <button type="button" class="help" data-help="guest" title="遊客抽選與頻率限制" aria-label="遊客抽選與頻率限制">?</button></div>
     </div>
@@ -97,9 +99,9 @@
 </main>
 
 <div class="overlay" id="overlay"></div>
-<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="實作說明"></div>
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="實作說明" tabindex="-1"></div>
 
-<aside class="drawer" id="drawer" aria-live="polite">
+<aside class="drawer" id="drawer" role="dialog" aria-labelledby="drawerTitle" tabindex="-1">
   <div class="drawer-h"><h2 id="drawerTitle"></h2><span id="drawerHelp"></span><button type="button" class="x" id="drawerClose" aria-label="關閉">×</button></div>
   <div class="drawer-b" id="drawerBody"></div>
   <div class="drawer-f" id="drawerFoot"></div>

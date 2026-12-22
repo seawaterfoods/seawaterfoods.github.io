@@ -71,11 +71,12 @@ var Help = (function () {
       var idx = TOPICS.indexOf(t);
       var prev = idx > 0 ? TOPICS[idx - 1] : null, next = idx >= 0 ? TOPICS[idx + 1] : null;
       el.innerHTML =
+        // 標題列與分頁固定在上面；簡介放在可捲動的內容裡，手機上才不會被固定區塊佔掉大半個畫面
         header(doc.title || t.title) +
-        (doc.intro ? '<div class="intro markdown" id="helpIntro"></div>' : '') +
         '<div class="tabs" id="helpTabs" role="tablist">' + doc.sections.map(function (s, i) {
           return '<button type="button" role="tab" data-tab="' + i + '">' + UI.esc(s.name) + '</button>';
         }).join('') + '</div></div>' +
+        (doc.intro ? '<div class="modal-intro markdown" id="helpIntro"></div>' : '') +
         '<div id="helpBody"></div>' +
         '<div class="row" style="padding:0 20px 20px;gap:8px;flex-wrap:wrap">' +
         (prev ? '<button type="button" class="small-btn" data-topic="' + prev.id + '">← ' + UI.esc(prev.title) + '</button>' : '') +
@@ -87,6 +88,7 @@ var Help = (function () {
       if (tabName) doc.sections.forEach(function (s, i) { if (s.name.indexOf(tabName) >= 0) start = i; });
       showTab(doc, start);
       el.scrollTop = 0;
+      if (el.classList.contains('on') && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }).catch(function (e) {
       el.innerHTML = header(topic(id).title) + '</div><div class="modal-body">' + UI.errorHtml(e) + '</div>';
     });
@@ -102,7 +104,26 @@ var Help = (function () {
     body.innerHTML = '';
     var div = document.createElement('div');
     body.appendChild(div);
-    if (doc.sections[i]) Site.renderMarkdown(doc.sections[i].body, div);
+    if (doc.sections[i]) Site.renderMarkdown(doc.sections[i].body, div).then(function () { keepReadable(div); });
+  }
+
+  /**
+   * mermaid 的圖預設等比縮到容器寬度，手機上橫向的流程圖會縮到字看不清楚。
+   * 最多縮到 800px，再窄就讓 .mermaid 左右捲動（原本就比 800px 窄的圖不受影響）。
+   */
+  function keepReadable(el) {
+    el.querySelectorAll('.mermaid svg').forEach(function (svg) {
+      var natural = parseFloat(svg.style.maxWidth);
+      // 用 width 而不是 min-width：高度才會跟著寬度算，不會留一大塊空白
+      if (natural > 0) { svg.style.width = 'max(100%, ' + Math.min(natural, 800) + 'px)'; svg.style.height = 'auto'; }
+    });
+  }
+
+  /** 換分頁時，若已經捲過簡介，就捲到內容開頭（標題列與分頁是固定的） */
+  function scrollToBody() {
+    var m = UI.$('helpModal'), head = m.querySelector('.modal-h'), body = UI.$('helpBody');
+    var top = body.offsetTop - (head ? head.offsetHeight : 0);
+    if (m.scrollTop > top) m.scrollTop = top;
   }
 
   /** 總覽：依建議順序列出全部主題 */
@@ -135,14 +156,11 @@ var Help = (function () {
     var m = UI.$('helpModal');
     if (!m.contains(e.target)) return;
     var tab = e.target.closest('[data-tab]');
-    if (tab && currentDoc) { showTab(currentDoc, Number(tab.getAttribute('data-tab'))); return; }
+    if (tab && currentDoc) { showTab(currentDoc, Number(tab.getAttribute('data-tab'))); scrollToBody(); return; }
     var tp = e.target.closest('[data-topic]');
     if (tp) { open(tp.getAttribute('data-topic')); return; }
     if (e.target.closest('[data-guide]')) { guide(); return; }
-    if (e.target.closest('[data-close]')) {
-      m.classList.remove('on');
-      if (!UI.$('drawer').classList.contains('on')) UI.$('overlay').classList.remove('on');
-    }
+    if (e.target.closest('[data-close]')) UI.closeLayer('helpModal');
   }, true);
 
   return { open: open, guide: guide, topics: TOPICS };

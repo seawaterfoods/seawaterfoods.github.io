@@ -12,7 +12,7 @@ var Draw = (function () {
   var $ = UI.$, esc = UI.esc;
 
   var TODAY_KEY = 'meal_today_draws';
-  var SHAKE_MS = 1100;
+  var SHAKE_MS = 1100;     // 和 meal.css 的 .tube.shake（.55s × 2）一致：搖完、籤彈出來，才攤開籤紙
   var LOCATE_MS = 15000;   // 使用者不理會權限提示時，最多等這麼久就改成不給位置
   var drawing = false;
   var myCoords = null;     // 這次開頁面取得的真實位置，只放記憶體
@@ -120,6 +120,7 @@ var Draw = (function () {
     drawing = true;
     var btn = $('drawBtn'), tube = $('tube');
     btn.disabled = true;
+    btn.textContent = '搖籤中…';
     tube.setAttribute('aria-busy', 'true');
     var reduce = reducedMotion();
     shake();
@@ -133,6 +134,9 @@ var Draw = (function () {
     }).then(function () {
       drawing = false;
       btn.disabled = false;
+      btn.textContent = '搖一支籤';
+      // 按鈕停用時焦點會掉到 body（例如抽選失敗時），鍵盤使用者要能直接再按一次
+      if (document.activeElement === document.body) btn.focus({ preventScroll: true });
       tube.removeAttribute('aria-busy');
       tube.classList.remove('shake');
     });
@@ -217,7 +221,12 @@ var Draw = (function () {
     remember(res);
     var slip = $('slip');
     slip.focus({ preventScroll: true });
-    slip.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    // 籤紙正在攤開（有 transform），量位置要用 offsetTop/offsetHeight；整張不在畫面裡才捲，捲到上緣對齊頂部列下方
+    var top = slip.offsetTop, bottom = top + slip.offsetHeight;
+    var headH = document.querySelector('.top').offsetHeight;
+    if (top < window.scrollY + headH || bottom > window.scrollY + window.innerHeight) {
+      slip.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
   }
 
   function showError(e) {
