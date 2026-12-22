@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>吃什麼抽抽樂｜每日外食抽選示範</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏮</text></svg>">
+  <meta name="description" content="吃什麼抽抽樂：把 Spring Boot 版的每日外食抽選搬進瀏覽器執行的示範，每個功能都附實作說明與 Java 原始碼對照。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+  <link rel="stylesheet" href="css/meal.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="./">🏮 吃什麼抽抽樂<small>夜市籤筒・今天吃這個</small></a>
+    <button type="button" class="pill" data-help="demo-mode" title="Demo 模式：後端在你的瀏覽器裡執行">DEMO</button>
+    <div class="spacer"></div>
+    <div class="top-tools">
+      <span class="tool"><button type="button" class="top-btn" id="clockBtn" title="把後端的時間撥到別的時候，試營業時間">🕒 示範時鐘</button>
+        <button type="button" class="help" data-help="demo-clock" title="示範時鐘" aria-label="示範時鐘">?</button></span>
+      <span class="tool"><button type="button" class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
+        <button type="button" class="help" data-help="demo-mode" title="API 紀錄與 Demo 模式" aria-label="API 紀錄與 Demo 模式">?</button></span>
+      <span class="tool"><button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
+        <button type="button" class="help" data-help="help" title="說明系統怎麼做" aria-label="說明系統怎麼做">?</button></span>
+    </div>
+  </div>
+</header>
+
+<section class="stage">
+  <div class="lanterns" aria-hidden="true">
+    <span class="lantern" style="left:6%"></span>
+    <span class="lantern" style="left:19%"></span>
+    <span class="lantern" style="left:33%"></span>
+    <span class="lantern" style="left:47%"></span>
+    <span class="lantern" style="left:61%"></span>
+    <span class="lantern" style="left:75%"></span>
+    <span class="lantern" style="left:89%"></span>
+  </div>
+  <div class="stage-inner">
+    <div class="tube-wrap">
+      <button type="button" class="tube" id="tube" aria-label="搖籤筒，抽一支籤">
+        <span class="stick"></span><span class="stick"></span><span class="stick"></span><span class="stick"></span><span class="stick"></span>
+        <span class="cup"></span>
+        <span class="band"></span>
+        <span class="label">抽</span>
+      </button>
+    </div>
+    <div>
+      <h1>今天吃什麼？<br><em>搖一支籤</em>就決定</h1>
+      <p class="lead">從 1500 公尺內營業中的虛構店家平均抽一家，餐廳再從菜單抽一道菜，超商就配一組主食、配菜、飲料。
+        <button type="button" class="help" data-help="architecture" title="整體架構" aria-label="整體架構">?</button></p>
+      <div class="places" id="places" role="group" aria-label="位置">
+        <button type="button" class="chip on" data-place="demo" aria-pressed="true">📍 <span id="placeName">示範廣場</span></button>
+        <button type="button" class="chip" data-place="mine" aria-pressed="false">🧭 用我的位置</button>
+        <button type="button" class="chip" data-place="none" aria-pressed="false">🚫 不給位置</button>
+        <button type="button" class="help" data-help="fallback" title="不給位置或附近沒有店：保底結果" aria-label="保底結果">?</button>
+      </div>
+      <div class="draw-row">
+        <button type="button" class="draw-btn" id="drawBtn">搖一支籤</button>
+        <button type="button" class="help" data-help="draw-engine" title="抽選引擎怎麼抽" aria-label="抽選引擎怎麼抽">?</button>
+      </div>
+      <div class="who" id="who"><b>免登入</b>，每個人都是遊客。抽選結果不會存起來，示範資料只在你的瀏覽器裡。每分鐘最多抽 20 次。
+        <button type="button" class="help" data-help="guest" title="遊客抽選與頻率限制" aria-label="遊客抽選與頻率限制">?</button></div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div id="result" aria-live="polite"></div>
+
+  <div class="cards">
+    <section class="card" id="todayCard">
+      <h3>🎋 今天抽過的籤</h3>
+      <div class="empty">還沒抽過。這裡只是頁面上的暫存，後端不建任何紀錄。</div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <span>這是技術示範：店家與菜單都是虛構的，不能訂餐。後端程式在你的瀏覽器裡執行，資料只存在這個瀏覽器的 localStorage。
+      <button type="button" class="help" data-help="security" title="資安取捨：不存什麼、擋什麼" aria-label="資安取捨">?</button>
+      登入、問卷、每日上限等會員功能只在 Java 版。
+      <button type="button" class="help" data-help="java-only" title="Java 版才有的功能" aria-label="Java 版才有的功能">?</button></span>
+    <span class="row">
+      <button type="button" class="small-btn" data-help="architecture">整體架構</button>
+      <button type="button" class="small-btn" data-help="demo-mode">Demo 模式</button>
+      <button type="button" class="small-btn" data-help="guest">遊客抽選</button>
+      <button type="button" class="small-btn" data-help="draw-engine">抽選引擎</button>
+      <button type="button" class="small-btn" data-help="fallback">保底結果</button>
+      <button type="button" class="small-btn" data-help="demo-clock">示範時鐘</button>
+      <button type="button" class="small-btn" data-help="security">資安取捨</button>
+      <button type="button" class="small-btn" data-help="java-only">Java 版才有的功能</button>
+      <button type="button" class="small-btn" data-help="help">說明系統</button>
+      <button type="button" class="small-btn" id="resetBtn">重置示範資料</button>
+    </span>
+    <a href="/#projects">← 回作品集</a>
+  </footer>
+</main>
+
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="實作說明" tabindex="-1"></div>
+
+<aside class="drawer" id="drawer" role="dialog" aria-labelledby="drawerTitle" tabindex="-1">
+  <div class="drawer-h"><h2 id="drawerTitle"></h2><span id="drawerHelp"></span><button type="button" class="x" id="drawerClose" aria-label="關閉">×</button></div>
+  <div class="drawer-b" id="drawerBody"></div>
+  <div class="drawer-f" id="drawerFoot"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!-- 後端核心：Demo 模式在瀏覽器執行，和 tools/test-meal.mjs 測的是同一份 -->
+<script src="backend/core/enums.js"></script>
+<script src="backend/core/seed.js"></script>
+<script src="backend/core/place.js"></script>
+<script src="backend/core/schema.js"></script>
+<script src="backend/core/engine.js"></script>
+<script src="backend/core/modules/catalog.js"></script>
+<script src="backend/core/modules/guest.js"></script>
+<script src="backend/core/modules/info.js"></script>
+<script src="backend/core/service.js"></script>
+
+<!-- 前端 -->
+<script src="js/demo-backend.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ui-core.js"></script>
+<script src="js/help.js"></script>
+<script src="js/ui-log.js"></script>
+<script src="js/ui-draw.js"></script>
+<script src="js/ui-clock.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+/* ==========================================================
+   吃什麼抽抽樂：夜市籤筒風
+   - 上方是夜市的夜空與一串燈籠，主角是竹籤筒
+   - 抽出來的結果是一張米色籤紙，紅色印章標類別
+   - 和作品集（溫和海洋風）、海味鮮市（魚市場價目板）刻意不同
+   ========================================================== */
+:root {
+  /* 本頁只有淺色版：site.js 依系統設定加 data-theme="dark" 時不跟著變，原生表單元件也固定淺色 */
+  color-scheme: light;
+  --night: #221a3d;
+  --night-2: #2f2552;
+  --lantern: #d8412f;
+  --lantern-2: #a92e20;
+  --gold: #f2b632;
+  --gold-soft: #fde9b4;
+  --bamboo: #c8935a;
+  --bamboo-2: #9c6a36;
+  --bg: #f5ecd8;
+  --paper: #fffaf0;
+  --ink: #2b2118;
+  --muted: #7a6a58;
+  --line: #e4d3b2;
+  --accent: #d8412f;
+  --accent-soft: #fbe3d6;
+  --ok: #3f7d4f;
+  --radius: 14px;
+  --shadow: 0 6px 18px rgba(43, 33, 24, .12);
+  --title: 'Huninn', 'LXGW WenKai TC', 'Noto Sans TC', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); background: var(--bg);
+  font: 16px/1.65 'Noto Sans TC', system-ui, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--lantern-2); }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+
+/* ---------- 頂部 ---------- */
+.top { position: sticky; top: 0; z-index: 30; background: var(--night); color: #fff; box-shadow: 0 2px 0 var(--lantern); }
+.top .bar { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.brand { color: #fff; text-decoration: none; font: 700 22px/1.2 var(--title); letter-spacing: 1px; display: flex; align-items: baseline; gap: 8px; }
+.brand small { font: 400 12px 'Noto Sans TC', sans-serif; color: var(--gold-soft); letter-spacing: 0; }
+.pill { border: 1px solid var(--gold); color: var(--gold); background: transparent; border-radius: 99px; padding: 1px 10px; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.top-btn { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); color: #fff; border-radius: 99px; padding: 5px 12px; font-size: 14px; white-space: nowrap; }
+.top-btn:hover { background: rgba(255, 255, 255, .18); }
+.top-btn.on { background: var(--gold); color: var(--night); border-color: var(--gold); }
+.top-tools { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.tool { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+/* ---------- 夜市舞台 ---------- */
+.stage { position: relative; color: #fff; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 120%, var(--night-2) 0%, var(--night) 65%); padding: 52px 16px 40px; }
+.lanterns { position: absolute; left: 0; right: 0; top: 0; height: 70px; pointer-events: none; }
+.lanterns::before { /* 掛燈籠的繩子 */
+  content: ''; position: absolute; left: -5%; right: -5%; top: -36px; height: 60px;
+  border-bottom: 2px solid rgba(242, 182, 50, .5); border-radius: 0 0 50% 50%;
+}
+.lantern { position: absolute; top: 14px; width: 26px; height: 32px; border-radius: 45%;
+  background: radial-gradient(circle at 50% 40%, #ff8a5c, var(--lantern) 60%, var(--lantern-2));
+  box-shadow: 0 0 18px rgba(255, 120, 70, .55); animation: sway 4s ease-in-out infinite; transform-origin: 50% -10px; }
+.lantern::before, .lantern::after { content: ''; position: absolute; left: 7px; right: 7px; height: 4px; background: var(--gold); border-radius: 2px; }
+.lantern::before { top: -3px; } .lantern::after { bottom: -3px; }
+.lantern:nth-child(2n) { animation-delay: -1.3s; top: 20px; }
+.lantern:nth-child(3n) { animation-delay: -2.4s; top: 22px; }
+@keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+.stage-inner { position: relative; max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 260px 1fr; gap: 36px; align-items: center; }
+.stage h1 { font: 700 40px/1.25 var(--title); margin: 0 0 6px; letter-spacing: 2px; }
+.stage h1 em { font-style: normal; color: var(--gold); }
+.stage .lead { color: #e6dcf5; margin: 0 0 18px; max-width: 34em; }
+
+/* 籤筒 */
+.tube-wrap { position: relative; height: 270px; display: flex; justify-content: center; align-items: flex-end; }
+.tube { position: relative; width: 150px; height: 190px; cursor: pointer; border: 0; padding: 0; background: none; border-radius: 18px; transform-origin: 50% 90%; }
+.tube .stick { transition: translate .2s ease-out; }
+.tube:hover:not(.shake) .stick:nth-child(odd) { translate: 0 -6px; }   /* 滑過時籤微微浮起，提示可以點 */
+.tube .cup { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; border-radius: 10px 10px 22px 22px;
+  background: repeating-linear-gradient(90deg, var(--bamboo) 0 22px, var(--bamboo-2) 22px 24px);
+  box-shadow: inset 0 -10px 0 rgba(0, 0, 0, .15), 0 12px 24px rgba(0, 0, 0, .35); }
+.tube .cup::before { content: ''; position: absolute; left: -6px; right: -6px; top: -8px; height: 16px; border-radius: 50%; background: var(--bamboo-2); }
+.tube .band { position: absolute; left: 0; right: 0; bottom: 34px; height: 12px; background: var(--lantern); }
+.tube .label { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); writing-mode: vertical-rl;
+  background: var(--paper); color: var(--lantern-2); font: 700 20px/1 var(--title); padding: 8px 4px; border-radius: 3px; letter-spacing: 4px; }
+.stick { position: absolute; bottom: 120px; width: 10px; height: 110px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #e9c48c, #d9a865); transform-origin: 50% 100%; }
+.stick::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 18px; background: var(--lantern); border-radius: 4px 4px 0 0; }
+.stick:nth-child(1) { left: 22px; transform: rotate(-14deg); }
+.stick:nth-child(2) { left: 44px; transform: rotate(-6deg); height: 120px; }
+.stick:nth-child(3) { left: 66px; transform: rotate(1deg); height: 128px; }
+.stick:nth-child(4) { left: 88px; transform: rotate(7deg); height: 116px; }
+.stick:nth-child(5) { left: 110px; transform: rotate(15deg); }
+/* 節奏（共 1.1 秒，對應 ui-draw.js 的 SHAKE_MS）：籤筒左右搖兩下 → 第二下時一支籤彈出來 → 搖完攤開籤紙 */
+.tube.shake { animation: shake .55s ease-in-out 2; }
+@keyframes shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-12deg); } 50% { transform: rotate(10deg); } 80% { transform: rotate(-6deg); } }
+.stick.out { animation: pop .5s cubic-bezier(.2, .9, .3, 1.25) .5s both; z-index: 1; }
+@keyframes pop {
+  to { transform: translateY(var(--pop, -70px)) rotate(0); filter: drop-shadow(0 0 8px rgba(242, 182, 50, .85)); }
+}
+
+/* 位置選擇與抽籤按鈕 */
+.draw-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.places { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip { border: 1px solid rgba(255, 255, 255, .35); background: transparent; color: #fff; border-radius: 99px; padding: 6px 14px; font-size: 14px; }
+.chip.on { background: var(--gold); border-color: var(--gold); color: var(--night); font-weight: 700; }
+.chip.busy { opacity: .6; cursor: progress; }
+.places .help { align-self: center; }
+.draw-btn { background: var(--lantern); color: #fff; border: 0; border-radius: 99px; padding: 14px 34px; font: 700 20px var(--title); letter-spacing: 2px;
+  box-shadow: 0 6px 0 var(--lantern-2), 0 0 28px rgba(255, 110, 70, .45); transition: transform .1s; }
+.draw-btn:hover { transform: translateY(-1px); }
+.draw-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--lantern-2); }
+.draw-btn:disabled { opacity: .6; cursor: progress; }
+.who { margin-top: 14px; font-size: 14px; color: #d9cfee; }
+.who b { color: var(--gold); }
+
+/* ---------- 主內容 ---------- */
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
+
+/* 籤紙（結果卡） */
+.slip { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow);
+  padding: 26px 26px 22px 86px; margin: 4px 0 18px; animation: unroll .5s cubic-bezier(.2, .8, .3, 1) both; transform-origin: 50% 0;
+  scroll-margin-top: 76px; }   /* 捲到籤紙時不要被固定的頂部列蓋住 */
+/* 籤紙從上緣往下攤開，紅印章最後蓋上去 */
+@keyframes unroll { from { opacity: 0; transform: translateY(-10px) scaleY(.55); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
+.slip:focus { outline: none; }
+.slip::before { /* 籤紙上緣的紅邊 */ content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--lantern); border-radius: 6px 6px 0 0; }
+.slip .seal { position: absolute; left: 22px; top: 26px; writing-mode: vertical-rl; border: 2px solid var(--lantern); color: var(--lantern);
+  font: 700 18px/1 var(--title); padding: 8px 5px; border-radius: 4px; letter-spacing: 3px; transform: rotate(-4deg); background: rgba(216, 65, 47, .05);
+  animation: stamp .3s ease-in .35s both; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(1.7); } to { opacity: 1; transform: rotate(-4deg) scale(1); } }
+.slip .kind { font-size: 13px; color: var(--muted); letter-spacing: 1px; }
+.slip h2 { font: 700 30px/1.3 var(--title); margin: 2px 0 6px; }
+.slip .store { font-size: 18px; font-weight: 700; }
+.slip .price { font: 700 24px var(--title); color: var(--lantern-2); }
+.slip .facts { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
+.slip .note { margin-top: 10px; font-size: 13px; background: var(--gold-soft); border-radius: 8px; padding: 6px 10px; display: inline-block; }
+.slip .tip { margin: 0 0 10px; font-size: 14px; background: #efe6ff; color: #3d2f6b; border-radius: 8px; padding: 8px 12px; }
+.slip .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.slip .or { font: 700 14px var(--title); color: var(--muted); margin: 14px 0 6px; display: flex; align-items: center; gap: 10px; }
+.slip .or::before, .slip .or::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }   /* 保底的兩個選項用虛線隔開 */
+.combo { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.combo span { background: #fff; border: 1px dashed var(--bamboo); border-radius: 8px; padding: 4px 10px; font-weight: 700; }
+.combo span small { color: var(--muted); font-weight: 400; margin-right: 4px; }
+
+/* 一般按鈕 */
+.btn { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 7px 16px; font-size: 15px; }
+.btn:hover { border-color: var(--bamboo); }
+.btn.primary { background: var(--lantern); border-color: var(--lantern); color: #fff; font-weight: 700; }
+.btn.primary:hover { background: var(--lantern-2); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.small-btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 10px; font-size: 13px; }
+
+/* 說明按鈕 ? */
+.help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--bamboo-2); background: var(--paper); color: var(--bamboo-2); font: 700 13px/1 'Noto Sans TC', sans-serif; padding: 0; flex: none; vertical-align: middle; }
+.help:hover { background: var(--bamboo-2); color: #fff; }
+.top .help { border-color: var(--gold); color: var(--gold); background: transparent; align-self: center; }
+.top .help:hover { background: var(--gold); color: var(--night); }
+.stage .help { border-color: var(--gold); color: var(--gold); background: transparent; }
+
+/* 卡片區 */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.card h3 { margin: 0 0 8px; font: 700 18px var(--title); display: flex; align-items: center; gap: 8px; }
+.card p { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+
+/* 今天抽過的籤 */
+.history { list-style: none; padding: 0; margin: 0; }
+.history li { border-bottom: 1px dashed var(--line); padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: baseline; }
+.history time { color: var(--muted); font-size: 12px; }
+.status { font-size: 12px; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line); white-space: nowrap; }
+.status.RESTAURANT { background: #e3f1e5; border-color: #b6d9bc; color: var(--ok); }
+.status.CONVENIENCE { background: var(--gold-soft); border-color: var(--gold); }
+.status.FALLBACK { color: var(--muted); }
+
+/* 表單 */
+.form { display: grid; gap: 14px; }
+.form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; margin: 0; }
+.form legend { font-weight: 700; padding: 0 4px; }
+.field { display: grid; gap: 4px; font-size: 14px; }
+.field input, .field select { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff; }
+.msg { border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
+.msg.err { background: #fde4df; color: #8f2214; }
+.msg.info { background: #efe6ff; color: #3d2f6b; }
+
+/* ---------- 抽屜、彈窗、遮罩 ---------- */
+.overlay { position: fixed; inset: 0; background: rgba(20, 14, 36, .5); z-index: 40; display: none; }
+.overlay.on { display: block; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--paper); z-index: 50; transform: translateX(105%);
+  /* 收起時 visibility: hidden，Tab 才不會跑進看不見的抽屜 */
+  visibility: hidden; transition: transform .25s, visibility 0s .25s; display: flex; flex-direction: column; box-shadow: -6px 0 24px rgba(0, 0, 0, .2); }
+.drawer.on { transform: none; visibility: visible; transition: transform .25s; }
+.drawer:focus, .modal:focus { outline: none; }
+.drawer-h { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 2px solid var(--lantern); }
+.drawer-h h2 { margin: 0; font: 700 20px var(--title); flex: 1; }
+.drawer-b { padding: 16px 18px; overflow-y: auto; flex: 1; }
+.drawer-f { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+.drawer-f:empty { display: none; }
+.x { border: 0; background: none; font-size: 26px; line-height: 1; color: var(--muted); padding: 0 4px; }
+.modal { position: fixed; z-index: 60; left: 50%; top: 4vh; transform: translateX(-50%); width: min(860px, 94vw); max-height: 92vh; overflow-y: auto;
+  background: var(--paper); border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); display: none; }
+.modal.on { display: block; }
+.modal-h { padding: 16px 20px 0; position: sticky; top: 0; background: var(--paper); z-index: 1; border-bottom: 1px solid var(--line); }
+.modal-h .row h2 { margin: 0; flex: 1; font: 700 22px var(--title); }
+.modal-h .intro { margin: 6px 0 10px; font-size: 14px; color: var(--muted); }
+.modal-intro { margin: 0 20px; padding: 12px 0 2px; font-size: 14px; color: var(--muted); border-bottom: 1px dashed var(--line); }   /* 簡介和分頁內容分開 */
+.modal-intro p:first-child { margin-top: 0; }
+.modal-body { padding: 16px 20px 20px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.tabs button { border: 0; background: none; padding: 8px 12px; border-bottom: 3px solid transparent; white-space: nowrap; color: var(--muted); }
+.tabs button.on { border-bottom-color: var(--lantern); color: var(--ink); font-weight: 700; }
+#helpBody { padding: 4px 20px 16px; }
+.guide-list h3 { font: 700 17px var(--title); margin: 18px 0 6px; }
+.guide-list ol { margin: 0; padding-left: 22px; }
+.guide-list li { margin: 4px 0; font-size: 14px; color: var(--muted); }
+.guide-list button { border: 0; background: none; padding: 0; color: var(--lantern-2); text-decoration: underline; font-size: 15px; }
+
+/* Markdown（說明視窗） */
+.markdown { font-size: 15px; overflow-wrap: anywhere; }   /* 行內程式碼的長字串在手機上要能折行，不然會把說明視窗撐寬 */
+.markdown pre { background: #fbf6ea; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+.markdown pre code.hljs { background: transparent; padding: 0; }
+.markdown :not(pre) > code { background: #f6eedb; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: .92em; }
+.markdown table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 1em 0; font-size: 14px; }
+.markdown th, .markdown td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.markdown th { background: var(--accent-soft); }
+.markdown blockquote { margin: 1em 0; padding: 4px 14px; border-left: 4px solid var(--gold); background: var(--gold-soft); border-radius: 0 8px 8px 0; }
+.markdown .mermaid { text-align: center; margin: 1em 0; overflow-x: auto; }
+
+/* API 紀錄 */
+.log { font: 12px/1.5 ui-monospace, Consolas, monospace; }
+.log details { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.log summary { cursor: pointer; }
+.log .bad { color: #b3261e; font-weight: 700; }
+.log .good { color: var(--ok); font-weight: 700; }
+.log pre { white-space: pre-wrap; word-break: break-all; background: #fbf6ea; padding: 8px; border-radius: 6px; margin: 4px 0; }
+
+/* 需要再按一次確認的按鈕 */
+.small-btn.confirm { background: var(--lantern); border-color: var(--lantern); color: #fff; }
+.pill:hover { background: rgba(242, 182, 50, .15); }
+/* 焦點框：米色紙面上用深紅，夜空（頂部、舞台）上用金色，兩邊都看得清楚 */
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--lantern-2); outline-offset: 2px; }
+.top :focus-visible, .stage :focus-visible { outline-color: var(--gold); }
+.tube:focus-visible { outline-offset: 6px; }
+
+/* Toast */
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--night); color: #fff; padding: 10px 18px; border-radius: 99px; z-index: 70;
+  display: none; box-shadow: var(--shadow); font-size: 14px; max-width: 90vw; }
+
+/* 頁尾 */
+.foot { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 16px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.foot .row { flex-wrap: wrap; gap: 6px; }   /* 手機上換行，不要把按鈕擠成直排字 */
+.foot .small-btn { white-space: nowrap; }
+
+/* ---------- RWD ---------- */
+@media (max-width: 760px) {
+  .stage { padding: 40px 16px 30px; }
+  .stage-inner { grid-template-columns: 1fr; gap: 4px; text-align: center; }
+  /* 籤筒縮小放在標題上方：按「搖一支籤」時籤筒和按鈕都在同一個畫面裡 */
+  .tube-wrap { height: 180px; --pop: -44px; }   /* 抽出的籤彈得矮一點，才不會被舞台上緣切掉 */
+  .tube-wrap .tube { scale: .75; transform-origin: 50% 100%; }
+  .stage h1 { font-size: 28px; }
+  .stage .lead { margin-left: auto; margin-right: auto; }
+  .places, .draw-row { justify-content: center; }
+  .places { gap: 6px; }
+  .chip { padding: 5px 9px; font-size: 13px; }
+  .top .bar { gap: 6px 8px; padding: 8px 12px; }
+  /* 三組工具（按鈕＋?）整組換行，不會把按鈕和它的 ? 拆開 */
+  .top-tools { width: 100%; gap: 6px 8px; }
+  .tool { gap: 4px; }
+  .top-btn { padding: 4px 8px; font-size: 12.5px; }
+  .slip { padding: 22px 16px 18px 62px; scroll-margin-top: 104px; }
+  .slip .seal { left: 14px; font-size: 15px; }
+  .slip h2 { font-size: 24px; }
+  .history li { grid-template-columns: 44px 1fr auto; }
+  .modal { top: 2vh; max-height: 96vh; width: 96vw; }
+  .modal-h { padding: 12px 14px 0; }
+  .modal-h .row h2 { font-size: 19px; }
+  .modal-intro { margin: 0 14px; }
+  #helpBody { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 420px) {
+  .brand small { display: none; }   /* 讓品牌和 DEMO 擠在同一行 */
+  .top-tools .help { width: 20px; height: 20px; }
+  /* 360 寬時三顆位置按鈕＋? 要擠在同一行，? 不要單獨掉到下一行 */
+  .places { gap: 4px; }
+  .chip { padding: 5px 7px; font-size: 12.5px; }
+}
+@media (max-width: 340px) {   /* 320 寬再縮一點，? 還是跟位置按鈕在同一行 */
+  .places { gap: 3px; }
+  .chip { padding: 4px 5px; font-size: 12px; }
+}
+/* 減少動態：燈籠不晃、籤筒不搖，抽到的籤直接停在抽出的位置，籤紙直接出現（ui-draw.js 也把等待縮短到 0.2 秒） */
+@media (prefers-reduced-motion: reduce) {
+  .lantern, .tube.shake, .stick.out, .slip, .slip .seal { animation: none; }
+  .stick.out { transform: translateY(-40px) rotate(0); }
+  .tube .stick, .draw-btn, .drawer, .drawer.on { transition: none; }
+  .toast { transition: none; animation: none; }   /* 目前沒有動畫，之後加了也會在這裡關掉 */
+  .tube:hover:not(.shake) .stick:nth-child(odd) { translate: none; }
+}

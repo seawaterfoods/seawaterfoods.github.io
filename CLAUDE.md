@@ -6,16 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The personal portfolio site served at https://seawaterfoods.github.io/ from `master`, root folder, via GitHub Pages. The site is **pure HTML + JS with no build step and no npm dependencies**; `.nojekyll` makes Pages publish the files as-is. All user-facing text and docs are in Traditional Chinese.
 
-The site has four parts:
+The site has these parts:
 - **Home page:** `index.html`.
 - **Blog:** `blog/`. Posts live in `blog/posts/*.md`, and `blog/posts.json` is generated from them.
 - **Java practice browser:** `projects/java-practice/`. `files.json` is generated.
 - **Seafood shop demo 海味鮮市:** `projects/shop/`. This is where most of the code is.
+- **Meal draw demo 吃什麼抽抽樂:** `projects/meal-draw/`. A guest-only port of a separate Spring Boot project (meal-draw).
 - **AI 應用開發 page:** `ai/index.html` renders `ai/ai.md`. Keep its facts in sync with the chat module (tools, limits, models), and don't add numbers or claims without a source. It links into the shop with `/projects/shop/?help=<topic>`, which opens that explainer.
 
 ## Documentation map
 
-- `README.md` (Chinese): human-facing developer guide; structure, preview, blog, shop overview, demo order, tests. Keep it in sync when adding features, topics, tools or top-level folders.
+- `README.md` (Chinese): human-facing developer guide; structure, preview, blog, shop and meal-draw overviews, demo order, tests. Keep it in sync when adding features, topics, tools or top-level folders.
 - `projects/shop/DEPLOY.md`: GAS deployment and updates (`clasp push --force` then `clasp deploy -i <id>`), Script Properties.
 - This file: rules for AI tools. Don't duplicate README content here; link to it.
 
@@ -31,12 +32,15 @@ node tools/new-post.mjs <slug> "<title>" "Tag1,Tag2" Category
 node tools/test-shop.mjs            # shop backend core tests, in-memory repo
 node tools/test-shop.mjs --sheet    # same tests against gas/sheet-repo.js + fake spreadsheet (all values become strings)
 node tools/test-gas.mjs             # GAS layer smoke test (mocks SpreadsheetApp, UrlFetchApp, CacheService, etc.)
+
+node tools/test-meal.mjs            # meal-draw backend core tests (in-memory repo, fixed clock, seeded random)
 ```
 
 **Generated indexes.** The CI workflow `.github/workflows/build-index.yml` regenerates and commits the index files on push. Run `build-index` locally only when you need to preview the result.
 
 **Tests.** There is no test-filter flag.
-- `test-shop.mjs` loads every `tools/tests/*.mjs` file.
+- `test-shop.mjs` loads every `tools/tests/*.mjs` file; `test-meal.mjs` loads every `tools/tests-meal/*.mjs` file.
+- When changing meal-draw, run both `test-meal.mjs` and `test-shop.mjs`.
 - Each test file has the shape `export default (test, { createTestService, assert }) => {...}`.
 - To run one area on its own, temporarily narrow the `readdirSync(testDir)` filter.
 
@@ -146,6 +150,19 @@ When a feature changes, update its explainer so the code snippets stay in sync. 
 - GAS entry points:
   - `gas/main.js`: `doGet`, `doPost`, Telegram webhook.
   - `gas/setup.js`: `setup`, `dailyReset`, `setTelegramWebhook`, `testLlm`, `showStatus`.
+
+## Meal draw architecture (`projects/meal-draw/`)
+
+Overview, file layout and demo order are in README (吃什麼抽抽樂 section). The original Java project is the source of truth for product rules; only the guest draw was ported.
+
+It follows the shop pattern (one ES5 core in `backend/core/`, side effects through `deps`, loaded by `<script>` tags and by `node:vm` in tests), with these differences:
+- **Demo only, guest only.** No login, JWT or Live mode. `index.html` does not load the shop's `crypto.js` / `jwt.js`.
+- **Routes:** `ctx.route(action, 'public', handler(req, meta))`. `'public'` is the only access value; anything else throws at registration. There is no `user` argument. `meta` is server-side only (e.g. `meta.clientKey` for the guest rate limit); never derive it from request data.
+- **`deps`:** `repo`, `now`, `random`, `counter`, `logError`. Get the current time from `ctx.now()` and randomness from `ctx.random()` (not `new Date()` / `Math.random()`), so tests can inject a fixed clock and seeded random.
+- **Demo clock:** `js/demo-backend.js` builds `deps.now` as real time plus the `meal_clock_offset` localStorage value; the rate-limit counter uses the same clock.
+- The same rules as the shop apply for adding modules (`<script>` tag order, no registration-time reads of other modules' `ctx` values) and bumping `DB_VERSION`.
+
+**Explainers.** Same format as the shop, Chinese only (no i18n). The Java tab quotes real meal-draw source with file paths. When behaviour changes, update the matching `explain/<topic>.md` and the `TOPICS` list in `js/help.js` in the same commit.
 
 ## Other notes
 
