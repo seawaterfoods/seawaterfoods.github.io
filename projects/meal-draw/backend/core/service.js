@@ -1,31 +1,29 @@
 /**
  * 吃什麼抽抽樂 Service 核心：單一入口 + action 路由。架構和海味鮮市相同。
  *
- *   service.handle({ action: 'draw', token: '...', lat: 25.033, lng: 121.5654 })
+ *   service.handle({ action: 'guestDraw', lat: 25.033, lng: 121.5654 })
  *     → { ok: true, ...結果 } 或 { ok: false, code, status, error }
+ *
+ * 部落格版只有遊客模式：沒有登入，所有 action 都是公開的。
  *
  * 這份程式不知道自己跑在哪裡，所有外部能力都由 deps 注入：
  *   deps.repo       資料存取（Demo：localStorage；測試：記憶體）
- *   deps.lock       互斥鎖（同一個人同時抽選時依序處理）
+ *   deps.lock       互斥鎖（寫入資料時依序處理）
  *   deps.now        目前時間（測試注入固定時間，驗證營業時間與日期界線）
  *   deps.random     0～1 的亂數（測試注入固定種子，抽選結果可重現）
- *   deps.randomHex  安全亂數（密碼 salt、JWT jti）
- *   deps.secret     JWT 簽章金鑰
  *   deps.counter    計數器（遊客頻率限制）
  *   deps.logError   錯誤紀錄
  *
  * Java 對照：
  *   handle()          ≈ DispatcherServlet 依 URL 找 @RequestMapping
- *   ctx.route(...)    ≈ @PostMapping + SecurityConfig 的 requestMatchers(...).hasRole(...)
+ *   ctx.route(...)    ≈ @PostMapping + SecurityConfig 的 permitAll()
  *   MealError         ≈ ApiException + ProblemHandlers（RFC 7807 錯誤回應，帶 code）
  *   deps              ≈ 建構子注入 Repository、Clock、Random
  */
 var MealModules = MealModules || [];
 
 var MEAL_STATUS = {
-  INVALID_BODY: 400, INVALID_PARAM: 400, INVALID_CREDENTIALS: 401, UNAUTHENTICATED: 401, FORBIDDEN: 403,
-  NOT_FOUND: 404, INVALID_STATE: 409, NOT_REPORTABLE: 409, ALREADY_REPORTED: 409, NO_PENDING_QUESTION: 409,
-  NO_CANDIDATE: 422, DAILY_LIMIT: 429, RATE_LIMITED: 429
+  INVALID_BODY: 400, NOT_FOUND: 404, RATE_LIMITED: 429, INTERNAL_ERROR: 500
 };
 
 function MealError(code, message, status) {
@@ -39,15 +37,11 @@ function MealError(code, message, status) {
 function createMealService(deps) {
   'use strict';
 
-  var config = {
-    tokenTtlSec: 2 * 60 * 60,
-    pbkdf2Iterations: 2000
-  };
+  var config = {};
   Object.keys(deps.config || {}).forEach(function (k) { config[k] = deps.config[k]; });
 
   var routes = Object.create(null);   // 沒有原型：action 名稱 constructor / toString 不會找到內建方法
   var seeders = [];
-  var authenticator = null;
   var places = MealPlaces.source(deps.places || MealSeed.places);
 
   var ctx = {
@@ -58,20 +52,21 @@ function createMealService(deps) {
 
     /**
      * 註冊一個 action。
-     * @param access 'public' | 'user'（登入即可，含管理員）| 'admin'
+     * @param access  只有 'public'：部落格版沒有登入，寫出來是為了讓每個路由都看得出是公開的
+     * @param handler function (req, meta)
      */
     route: function (action, access, handler) {
+      if (access !== 'public') throw new Error('部落格版只有公開的 action：' + action);
       if (routes[action]) throw new Error('重複註冊 action：' + action);
       routes[action] = { access: access, handler: handler };
     },
     onSeed: function (fn) { seeders.push(fn); },
-    /** 模組內部呼叫另一個 action，不經過權限檢查 */
-    call: function (action, req, user, meta) {
+    /** 模組內部呼叫另一個 action */
+    call: function (action, req, meta) {
       var route = routes[action];
       if (!route) throw new Error('未知的 action：' + action);
-      return route.handler(req || {}, user || null, meta || {});
+      return route.handler(req || {}, meta || {});
     },
-    setAuthenticator: function (fn) { authenticator = fn; },
 
     error: function (code, message, status) { return new MealError(code, message, status); },
 
@@ -81,7 +76,6 @@ function createMealService(deps) {
     /** 台北時間的今天 YYYY-MM-DD */
     today: function () { return MealPlaces.taipei(ctx.now()).ymd; },
     random: function () { return deps.random ? deps.random() : Math.random(); },
-    randomHex: function (len) { return deps.randomHex(len); },
     withLock: function (fn) { return deps.lock ? deps.lock(fn) : fn(); },
 
     // ---------- 資料存取小工具 ----------
@@ -153,13 +147,6 @@ function createMealService(deps) {
     deps.repo.reset(data);
   }
 
-  var SECRET_FIELDS = { password: 1, token: 1 };
-  function redactRequest(req) {
-    var out = {};
-    Object.keys(req || {}).forEach(function (k) { out[k] = SECRET_FIELDS[k] ? '[已移除]' : req[k]; });
-    return out;
-  }
-
   /**
    * 唯一入口
    * @param req  前端送來的 JSON（不可信）
@@ -172,17 +159,13 @@ function createMealService(deps) {
       var route = routes[req.action];
       if (!route) throw ctx.error('NOT_FOUND', '未知的 action：' + req.action);
 
-      var user = null;
-      if (req.token && authenticator) user = authenticator(req.token, route.access !== 'public');
-      if (route.access !== 'public' && !user) throw ctx.error('UNAUTHENTICATED', '請先登入');
-      if (route.access === 'admin' && user.role !== 'ADMIN') throw ctx.error('FORBIDDEN', '需要管理員權限');
-
-      var result = route.handler(req, user, meta) || {};
+      var result = route.handler(req, meta) || {};
       result.ok = true;
       return result;
     } catch (e) {
       if (e && e.isMealError) return { ok: false, code: e.code, status: e.status, error: e.message };
-      if (deps.logError) deps.logError(e, redactRequest(req));
+      // 只記 action：請求裡可能有使用者的座標，不寫進錯誤紀錄
+      if (deps.logError) deps.logError(e, { action: req.action });
       return { ok: false, code: 'INTERNAL_ERROR', status: 500, error: '系統忙碌中，請稍後再試' };
     }
   }
@@ -190,8 +173,6 @@ function createMealService(deps) {
   return {
     handle: handle,
     seed: seed,
-    /** 背景排程：依店名推測待補菜單（Java 版是 @Scheduled 每 15 秒一批） */
-    guessPending: function () { return ctx.guessPending ? ctx.guessPending() : 0; },
     actions: function () { return Object.keys(routes).map(function (a) { return { action: a, access: routes[a].access }; }); },
     config: config,
     places: places

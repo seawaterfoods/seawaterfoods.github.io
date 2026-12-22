@@ -7,21 +7,14 @@
  *   營業時間 HH:mm-HH:mm（關門時間小於開門時間代表跨過午夜）或 ALWAYS，以台北時間計。
  * - restaurants：我們自己整理的餐廳與菜單，seed 時寫進 restaurants、menu_items。
  *   格式：[ref, 類別, 可內用, 可外帶, [[菜名, 價格, 份量, 不吃標籤, 全素], ...]]
- *   R016～R018 刻意沒有菜單：抽選時會被記進待補菜單，再依店名推測。
+ *   R016～R018 刻意沒有菜單，抽選時永遠不會被抽到（Java 版會記進待補菜單再依店名推測，這裡沒做）。
  * - convenienceItems：所有超商共用的通用品類，價格是區間。
  *   格式：[品類, 格子, 價格下限, 價格上限, 不吃標籤, 全素]
  *
- * Java 對照：src/main/resources/demo-data.yml + DemoCatalog（ApplicationRunner）+ DemoAccounts。
+ * Java 對照：src/main/resources/demo-data.yml + DemoCatalog（ApplicationRunner）。
  */
 var MealSeed = {
   location: { name: '示範廣場', lat: 25.033, lng: 121.5654 },
-
-  /** 示範帳號（虛構）。密碼公開在登入畫面上，資料只存在自己的瀏覽器裡。 */
-  accounts: [
-    ['user1', 'demo-user1', 'USER'],
-    ['user2', 'demo-user2', 'USER'],
-    ['admin', 'demo-admin', 'ADMIN']
-  ],
 
   places: [
     ['R001', '麵條研究所', 'RESTAURANT', 25.0361, 121.566, '11:00-21:00', []],

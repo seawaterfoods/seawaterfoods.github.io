@@ -15,18 +15,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 
 const root = join(fileURLToPath(import.meta.url), '..', '..');
 const core = join(root, 'projects', 'meal-draw', 'backend', 'core');
-const shopCore = join(root, 'projects', 'shop', 'backend', 'core');
 
 // ---------- 載入核心程式（順序與 index.html 相同；modules 依字母順序） ----------
 function loadCore() {
   const context = vm.createContext({ console });
   const run = (dir, f) => vm.runInContext(readFileSync(join(dir, f), 'utf8'), context, { filename: f });
-  run(shopCore, 'crypto.js');
-  run(shopCore, 'jwt.js');
   for (const f of ['enums.js', 'seed.js', 'place.js', 'schema.js', 'engine.js']) {
     try { run(core, f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
@@ -85,30 +81,17 @@ export function createTestService(opt = {}) {
   const errors = [];
   const deps = {
     repo: memoryRepo(),
-    randomHex: n => randomBytes(Math.ceil(n / 2)).toString('hex').slice(0, n),
     random: seeded(opt.seed ?? 42),
-    secret: 'test-secret',
     now: () => new Date(clock.now.getTime()),
     counter,
-    logError: e => { errors.push(e); if (!opt.quietErrors) console.error(e); },
-    config: { pbkdf2Iterations: 10 },
+    logError: (e, req) => { errors.push({ error: e, req }); if (!opt.quietErrors) console.error(e); },
     ...opt.deps
   };
   const service = ctx.createMealService(deps);
   service.seed();
   const call = (action, data = {}, meta) => JSON.parse(JSON.stringify(service.handle({ action, ...data }, meta)));
-  const tokens = {};
-  /** 以示範帳號登入後呼叫 */
-  const as = (username, action, data = {}) => {
-    if (!tokens[username]) {
-      const r = call('login', { username, password: 'demo-' + username });
-      assert.equal(r.ok, true, '登入失敗：' + username);
-      tokens[username] = r.token;
-    }
-    return call(action, { ...data, token: tokens[username] });
-  };
   const setNow = s => { clock.now = typeof s === 'string' ? at(s) : s; };
-  return { service, call, as, deps, ctx, setNow, clock, errors };
+  return { service, call, deps, ctx, setNow, clock, errors };
 }
 
 // ---------- 測試 ----------

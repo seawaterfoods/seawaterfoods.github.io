@@ -2,7 +2,7 @@
 
 頁面上每個功能旁的「？」都會打開一篇說明，就是你現在看的這種視窗。說明內容是 `explain/<主題>.md` 這些 Markdown 檔，`js/help.js` 讀進來以後把每個 `##` 切成一個分頁。改說明只要編輯 Markdown，不用動程式。
 
-試試看：右上角 📘 實作說明會列出全部主題；網址加上 `?help=jwt` 會直接打開「登入與 JWT」，加上 `?guide=1` 會直接打開總覽。
+試試看：右上角 📘 實作說明會列出全部主題；網址加上 `?help=demo-mode` 會直接打開「Demo 模式」，加上 `?guide=1` 會直接打開總覽。
 
 ## 流程
 
@@ -12,9 +12,9 @@ sequenceDiagram
   participant H as help.js
   participant F as explain/<主題>.md
   participant S as Site.renderMarkdown
-  U->>H: 點 data-help="jwt" 的按鈕
+  U->>H: 點 data-help="demo-mode" 的按鈕
   H->>H: 快取有就直接用
-  H->>F: Site.fetchText('explain/jwt.md')
+  H->>F: Site.fetchText('explain/demo-mode.md')
   F-->>H: Markdown 文字
   H->>H: parse：# 標題、簡介、每個 ## 一個分頁
   H->>S: 渲染目前的分頁
@@ -25,7 +25,7 @@ sequenceDiagram
 
 ## 本站實作
 
-**任何地方的「？」都能開說明**：不用每個按鈕各自綁事件，`js/help.js` 在 document 上用一個委派處理所有 `[data-help]`。功能模組只要輸出 `UI.help('jwt')` 產生的按鈕就好。
+**任何地方的「？」都能開說明**：不用每個按鈕各自綁事件，`js/help.js` 在 document 上用一個委派處理所有 `[data-help]`。功能模組只要輸出 `UI.help('demo-mode')` 產生的按鈕就好。
 
 ```js
 // projects/meal-draw/js/help.js（節錄）
@@ -99,7 +99,7 @@ else if (params.get('guide') === '1') Help.guide();
 
 ## Java 對照
 
-meal-draw 沒有這種逐功能的說明視窗。它讓 API 自己說明自己的做法是 springdoc：啟動後到 `/swagger-ui.html` 看每個端點，按右上角「Authorize」貼上 JWT 就能直接呼叫。
+meal-draw 沒有這種逐功能的說明視窗。它讓 API 自己說明自己的做法是 springdoc：啟動後到 `/swagger-ui.html` 看每個端點，Java 版有登入，按右上角「Authorize」貼上 JWT 就能呼叫需要登入的端點。
 
 ```java
 // meal-draw：src/main/java/tw/mealdraw/config/OpenApiConfig.java
@@ -149,4 +149,4 @@ Swagger UI 的路徑要對所有人開放，寫在 `SecurityConfig` 的 `permitA
 - **事件委派的好處**：抽屜、彈窗的內容會重畫，按鈕一直被換掉。把監聽放在 document 上，新產生的「？」不用重新綁定。
 - **Markdown 轉 HTML 的風險**：marked 不會過濾 HTML，所以只渲染自己儲存庫裡的 `explain/*.md`，不渲染使用者輸入。`?help=` 也只接受登記過的主題。使用者資料一律經 `UI.esc()` 跳脫後才放進畫面。
 - **延遲載入**：mermaid 檔案不小，第一次打開含圖的說明才載入，沒點「？」的人不用下載。
-- **可追問**：「為什麼不用 Swagger 就好？」Swagger 回答「怎麼呼叫」，回答不了「每日上限為什麼要在鎖裡檢查」這種設計問題。兩種文件要一起有。
+- **可追問**：「為什麼不用 Swagger 就好？」Swagger 回答「怎麼呼叫」，回答不了「遊客頻率限制為什麼要排在驗證輸入之前」這種設計問題。兩種文件要一起有。

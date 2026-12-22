@@ -5,8 +5,8 @@ var UI = (function () {
   'use strict';
 
   var bus = {};
-  /** user：{id, username, role} 或 null；info：demoInfo 的回應（示範地點、帳號、代碼表） */
-  var state = { user: null, info: null, place: 'demo' };
+  /** info：demoInfo 的回應（示範地點、代碼表）；place：位置選擇（demo、mine、none） */
+  var state = { info: null, place: 'demo' };
 
   function $(id) { return document.getElementById(id); }
 
@@ -39,7 +39,7 @@ var UI = (function () {
       '" aria-label="' + esc(title || '實作說明') + '">?</button>';
   }
 
-  // ---------- 抽屜（登入、帳號、API 紀錄共用一個） ----------
+  // ---------- 抽屜（API 紀錄等共用一個） ----------
   var drawerOwner = null;
   function drawer(opt) {
     drawerOwner = opt.owner || null;
@@ -65,7 +65,7 @@ var UI = (function () {
 
   /** 送出按鈕：處理中停用並換字，結束後還原 */
   function busy(btn, promise, loadingText) {
-    var html = btn.innerHTML;   // 還原時保留按鈕裡的結構（例如示範帳號按鈕）
+    var html = btn.innerHTML;   // 還原時保留按鈕裡的結構（例如按鈕裡的圖示）
     btn.disabled = true;
     btn.textContent = loadingText || '處理中…';
     return promise.then(function (r) {
@@ -77,13 +77,11 @@ var UI = (function () {
 
   function errorHtml(e) { return '<div class="msg err" role="alert">' + esc(e && e.message ? e.message : e) + '</div>'; }
 
-  function roleLabel(role) { return role === 'ADMIN' ? '管理員' : '一般使用者'; }
-
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
 
   return {
     $: $, esc: esc, toast: toast, on: on, emit: emit, help: help,
     drawer: drawer, drawerIs: drawerIs, modal: modal, closeAll: closeAll,
-    busy: busy, errorHtml: errorHtml, roleLabel: roleLabel, state: state
+    busy: busy, errorHtml: errorHtml, state: state
   };
 })();

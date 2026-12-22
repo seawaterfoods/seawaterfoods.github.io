@@ -1,6 +1,8 @@
 # 整體架構：從 Spring Boot 搬進瀏覽器
 
-吃什麼抽抽樂原本是一個 Spring Boot 專案（meal-draw：Java 25、Spring Boot 4.2、H2）。這個部落格版把它的規則改寫成一份不依賴任何平台的 JavaScript 核心，直接在你的瀏覽器裡執行。架構照抄同站的海味鮮市：所有 API 走同一個入口 `service.handle(req)`，用 `action` 欄位決定要做什麼，外部能力（資料存取、時間、亂數、金鑰）全部由 `deps` 注入。
+吃什麼抽抽樂原本是一個 Spring Boot 專案（meal-draw：Java 25、Spring Boot 4.2、H2）。這個部落格版把它的遊客抽選規則改寫成一份不依賴任何平台的 JavaScript 核心，直接在你的瀏覽器裡執行。架構照抄同站的海味鮮市：所有 API 走同一個入口 `service.handle(req)`，用 `action` 欄位決定要做什麼，外部能力（資料存取、時間、亂數、計數器）全部由 `deps` 注入。
+
+部落格版只有遊客模式，不用登入，打開頁面就能抽。Java 版的會員功能（登入、問卷、每日上限、歷史紀錄、管理頁）沒有搬過來。
 
 ## 流程
 
@@ -8,11 +10,12 @@
 flowchart LR
   UI["頁面<br/>js/ui-*.js"] -- "Api.call(action, data)" --> API["js/api.js<br/>JSON 序列化 + 延遲"]
   API --> S["service.handle(req)<br/>backend/core/service.js"]
-  S --> A["auth：登入、JWT"]
+  S --> I["info：示範地點、代碼表"]
   S --> C["catalog：餐廳、菜單、超商品類"]
-  S --> M["之後的模組：問卷、抽選、詢問、遊客、菜單、管理"]
-  A & C & M --> R["deps.repo<br/>localStorage"]
-  M --> P["ctx.places<br/>虛構店家來源"]
+  S --> G["之後的模組：遊客抽選"]
+  C --> R["deps.repo<br/>localStorage"]
+  G --> P["ctx.places<br/>虛構店家來源"]
+  G --> C
 ```
 
 一次請求的處理順序：
@@ -24,11 +27,11 @@ sequenceDiagram
   participant Svc as service.handle
   participant Mod as 模組 handler
   participant Repo as deps.repo
-  FE->>Api: call('me')
-  Api->>Svc: {action:"me", token}
-  Svc->>Svc: 查路由表、驗證 JWT、檢查角色
-  Svc->>Mod: handler(req, user, meta)
-  Mod->>Repo: list / insert / update
+  FE->>Api: call('demoInfo')
+  Api->>Svc: {action:"demoInfo"}
+  Svc->>Svc: 查路由表，找不到回 404
+  Svc->>Mod: handler(req, meta)
+  Mod->>Repo: list
   Repo-->>Mod: 資料列（純值）
   Mod-->>Svc: 結果物件
   Svc-->>Api: {ok:true, ...} 或 {ok:false, code, status, error}
@@ -45,46 +48,54 @@ projects/meal-draw/
 ├─ explain/*.md                      你正在看的說明
 └─ backend/core/                     後端核心：不呼叫任何瀏覽器、GAS 或 Node 的 API
     ├─ enums.js    類別、標籤、份量、交通方式等代碼表
-    ├─ seed.js     虛構的店家來源、示範帳號、餐廳菜單、超商品類
+    ├─ seed.js     虛構的店家來源、餐廳菜單、超商品類
     ├─ place.js    店家來源、營業時間、距離、台北時間
-    ├─ schema.js   資料表欄位與主鍵
-    ├─ service.js  單一入口 + 路由 + 權限檢查
+    ├─ schema.js   資料表欄位與主鍵（只有 restaurants、menu_items、convenience_items）
+    ├─ service.js  單一入口 + 路由 + 統一錯誤格式
     └─ modules/    各功能（相當於 Controller + Service）
 ```
 
-`crypto.js` 與 `jwt.js` 沒有另外寫，直接用海味鮮市的 `projects/shop/backend/core/`。
-
-**路由註冊**：每個模組用 `ctx.route(action, 權限, handler)` 宣告，權限是 `public`、`user`、`admin` 三種。
+**路由註冊**：每個模組用 `ctx.route(action, 'public', handler)` 宣告。部落格版沒有登入，第二個參數只能是 `public`，填別的值在建立 service 時就丟錯。留著這個參數，是為了讓每個路由一眼看得出是公開的，對應 Java 版 `SecurityConfig` 的 `permitAll()`。
 
 ```js
-// backend/core/modules/auth.js（節錄）
+// backend/core/modules/info.js（節錄）
 MealModules.push(function (ctx) {
-  ctx.route('me', 'user', function (req, user) {
-    return { user: user };
+  ctx.route('demoInfo', 'public', function () {
+    return {
+      location: MealSeed.location,
+      enums: { /* 類別、標籤、半徑等代碼表 */ }
+    };
   });
 });
 ```
 
-**單一入口**：查路由、驗證身分、統一錯誤格式。業務錯誤回明確代碼；沒預期到的例外只回「系統忙碌中」，細節交給 `deps.logError`。
+```js
+// backend/core/service.js（節錄）
+route: function (action, access, handler) {
+  if (access !== 'public') throw new Error('部落格版只有公開的 action：' + action);
+  if (routes[action]) throw new Error('重複註冊 action：' + action);
+  routes[action] = { access: access, handler: handler };
+},
+```
+
+**單一入口**：查路由、統一錯誤格式。業務錯誤回明確代碼；沒預期到的例外只回「系統忙碌中」，細節交給 `deps.logError`。請求裡可能有使用者的座標，所以錯誤紀錄只記 `action`。
 
 ```js
 // backend/core/service.js（節錄）
 function handle(req, meta) {
+  req = req || {};
+  meta = meta || {};
   try {
     var route = routes[req.action];
     if (!route) throw ctx.error('NOT_FOUND', '未知的 action：' + req.action);
 
-    var user = null;
-    if (req.token && authenticator) user = authenticator(req.token, route.access !== 'public');
-    if (route.access !== 'public' && !user) throw ctx.error('UNAUTHENTICATED', '請先登入');
-    if (route.access === 'admin' && user.role !== 'ADMIN') throw ctx.error('FORBIDDEN', '需要管理員權限');
-
-    var result = route.handler(req, user, meta) || {};
+    var result = route.handler(req, meta) || {};
     result.ok = true;
     return result;
   } catch (e) {
     if (e && e.isMealError) return { ok: false, code: e.code, status: e.status, error: e.message };
-    if (deps.logError) deps.logError(e, redactRequest(req));
+    // 只記 action：請求裡可能有使用者的座標，不寫進錯誤紀錄
+    if (deps.logError) deps.logError(e, { action: req.action });
     return { ok: false, code: 'INTERNAL_ERROR', status: 500, error: '系統忙碌中，請稍後再試' };
   }
 }
@@ -92,34 +103,34 @@ function handle(req, meta) {
 
 路由表用 `Object.create(null)` 建立，`action` 填 `constructor`、`toString` 也找不到內建方法，一律回 404。
 
-**錯誤代碼**沿用 meal-draw README 的錯誤表（`INVALID_BODY` 400、`UNAUTHENTICATED` 401、`FORBIDDEN` 403、`DAILY_LIMIT` 429 等），對照表在 `service.js` 的 `MEAL_STATUS`。Java 版有些訊息是英文，這裡統一改成中文。
+**錯誤代碼**沿用 meal-draw README 的錯誤表，只留遊客模式用得到的四個：`INVALID_BODY` 400、`NOT_FOUND` 404、`RATE_LIMITED` 429、`INTERNAL_ERROR` 500，對照表在 `service.js` 的 `MEAL_STATUS`。Java 版有些訊息是英文，這裡統一改成中文。
 
-**不存的資料**：店名、店的座標、使用者座標都不進資料表。抽選紀錄只存店的外部編號 `ref`，要顯示店名時才向店家來源查。這是 meal-draw 設計文件第 7.1 節的決定：之後若接 Google，依條款只有 `place_id` 可以長期保存。
+**不存的資料**：遊客抽選不建任何紀錄。資料表只有我們自己整理的餐廳、菜單、超商品類三張，餐廳只存店家來源的外部編號 `ref`，店名與店的座標要顯示時才向來源查，使用者的座標只在請求中使用。這是 meal-draw 設計文件第 7.1 節的決定：之後若接 Google，依條款只有 `place_id` 可以長期保存。
 
 ## Java 對照
 
-meal-draw 是標準的 Spring Boot 分層。Controller 只處理 HTTP，身分由 Spring Security 放進 `@AuthenticationPrincipal`：
+meal-draw 是標準的 Spring Boot 分層。部落格版搬的是遊客抽選，對應的 Controller 不需要登入，用 `HttpServletRequest` 拿來源 IP 做頻率限制，這就是這裡 handler 的 `meta` 參數要放的東西：
 
 ```java
-// meal-draw：src/main/java/tw/mealdraw/draw/DrawController.java（節錄）
+// meal-draw：src/main/java/tw/mealdraw/guest/GuestController.java（節錄）
+/** 訪客抽選：不登入、不建紀錄、不碰偏好與待補菜單，半徑固定 1500 公尺，品項均勻隨機。 */
 @RestController
-@RequestMapping("/api/draws")
-public class DrawController {
+@RequestMapping("/api/guest")
+public class GuestController {
 
-    @PostMapping("/{id}/accept")
-    public Map<String, Object> accept(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
-        service.accept(user.userId(), id);
-        return Map.of("id", id, "status", DrawStatus.ACCEPTED);
-    }
-
-    @GetMapping("/history")
-    public List<HistoryItem> history(@AuthenticationPrincipal CurrentUser user) {
-        return service.history(user.userId());
+    @PostMapping("/draws")
+    @Transactional(readOnly = true)
+    public DrawResponse draw(HttpServletRequest http, @RequestBody(required = false) DrawRequest body) {
+        // 流量檢查在最前面：之後即使是 422 也算一次請求
+        limiter.check(http.getRemoteAddr());
+        DrawRequest request = body == null ? DrawRequest.none() : body;
+        request.validate();
+        // ……
     }
 }
 ```
 
-哪些路徑要登入、哪些要管理員，集中寫在 `SecurityConfig`，對應這裡 `ctx.route` 的第二個參數：
+哪些路徑公開、哪些要登入或管理員，集中寫在 `SecurityConfig`。部落格版只用到第一行 `permitAll()` 的那一層，對應這裡 `ctx.route` 的第二個參數：
 
 ```java
 // meal-draw：src/main/java/tw/mealdraw/config/SecurityConfig.java（節錄）
@@ -172,19 +183,21 @@ public interface PlaceSource {
 |---|---|---|
 | `service.handle(req)` | `DispatcherServlet` | 所有請求的進入點 |
 | `routes[action]` | `@RequestMapping` | 依 action 或 URL 找處理函式 |
-| `ctx.route(name, 'admin', fn)` | `SecurityConfig` 的 `hasRole("ADMIN")` | 權限宣告 |
-| handler 的 `user` 參數 | `@AuthenticationPrincipal CurrentUser` | 目前登入的人 |
+| `ctx.route(name, 'public', fn)` | `SecurityConfig` 的 `permitAll()` | 權限宣告，部落格版只有公開 |
+| handler 的 `meta` 參數 | `HttpServletRequest`（`getRemoteAddr()`） | 伺服器端才知道的資訊，前端不能偽造 |
 | `ctx.error(code, msg)` | `new ApiException(status, code, detail)` | 業務錯誤 |
 | `{ok:false, code, status, error}` | `ProblemDetail`（RFC 7807）+ `code` | 統一錯誤格式 |
-| `MealModules` 各模組 | `auth`、`draw`、`preference` 等套件 | 依功能切分 |
+| `MealModules` 各模組 | `guest`、`draw`、`catalog` 等套件 | 依功能切分 |
 | `deps.repo` | Spring Data JPA Repository | 業務邏輯不綁定儲存方式 |
 | `ctx.places` | `PlaceSource` 介面 + `FakePlaceSource` | 店家資料只從來源取 |
 | `deps.now`、`deps.random` | 注入的 `Clock`、`Random` bean | 測試可以固定 |
+| 沒有登入 | `JwtService`、`JwtAuthFilter`、`AuthController` | Java 版另有 JWT 登入與會員功能，部落格版整個在瀏覽器裡執行，拿掉登入比較好操作 |
 
 ## 面試重點
 
 - **為什麼能搬進瀏覽器？** meal-draw 本來就把時間（`Clock`）、亂數（`Random`）、店家來源（`PlaceSource`）做成可注入的依賴，抽選引擎也是不碰資料庫的純邏輯。搬過來時只要把這些依賴換成 `deps`，規則本身照著翻。
 - **單一入口和 RESTful 的取捨**：這裡沒有 HTTP 伺服器，用 `action` 分派比較直接，接近 JSON-RPC。真正的後端（meal-draw）用 REST 路徑，權限可以直接寫在路徑規則上，Swagger 也比較好讀。
-- **錯誤處理原則**：可預期的錯誤（每日上限、沒有候選）回明確代碼，前端依代碼顯示提示；沒預期到的例外只回固定訊息，細節記在 log，不把堆疊或內部路由回給前端。
-- **資料最小化**：店名與座標不存，抽選紀錄只留外部編號，使用者的位置只在請求中使用。被問到「怎麼保護使用者位置」時，最有說服力的答案是根本沒存。
+- **錯誤處理原則**：可預期的錯誤（輸入不合法、請求太頻繁）回明確代碼，前端依代碼顯示提示；沒預期到的例外只回固定訊息，細節記在 log，不把堆疊或內部路由回給前端。
+- **資料最小化**：店名與座標不存，遊客抽選不建紀錄，使用者的位置只在請求中使用，連錯誤紀錄都不寫。被問到「怎麼保護使用者位置」時，最有說服力的答案是根本沒存。
+- **為什麼部落格版拿掉登入？** 後端就在訪客自己的瀏覽器裡，帳號、密碼雜湊和簽章金鑰都看得到也改得動，登入在這裡保護不了什麼，只會多一道操作。Java 版的 JWT 登入與會員功能還在原本的專案裡。
 - **可追問**：「為什麼 core 要寫成 ES5 全域變數？」這樣同一份檔案可以用 `<script>` 載入、用 `node:vm` 跑測試，之後也能原樣放上 Google Apps Script，不需要打包工具。

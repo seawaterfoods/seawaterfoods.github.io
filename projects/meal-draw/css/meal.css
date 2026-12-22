@@ -184,13 +184,6 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .msg.ok { background: #e3f1e5; color: #245232; }
 .msg.info { background: #efe6ff; color: #3d2f6b; }
 
-/* 示範帳號 */
-.accounts { display: grid; gap: 8px; }
-.account { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #fff; text-align: left; width: 100%; }
-.account b { font-size: 15px; }
-.account code { font-size: 12px; color: var(--muted); }
-.account .role { margin-left: auto; font-size: 12px; border-radius: 99px; padding: 1px 8px; background: var(--accent-soft); color: var(--lantern-2); }
-
 /* ---------- 抽屜、彈窗、遮罩 ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(20, 14, 36, .5); z-index: 40; display: none; }
 .overlay.on { display: block; }
@@ -238,10 +231,8 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .log .good { color: var(--ok); font-weight: 700; }
 .log pre { white-space: pre-wrap; word-break: break-all; background: #fbf6ea; padding: 8px; border-radius: 6px; margin: 4px 0; }
 
-/* 頁面內的文字按鈕、JWT 三段顏色、需要再按一次確認的按鈕 */
+/* 頁面內的文字按鈕、需要再按一次確認的按鈕 */
 .link-btn { border: 0; background: none; padding: 0; color: var(--gold); text-decoration: underline; font-size: inherit; }
-.jwt { font-size: 12px; }
-.jwt-h { color: #b3261e; } .jwt-p { color: #6a3fb5; } .jwt-s { color: #1c6e8c; }
 .small-btn.confirm { background: var(--lantern); border-color: var(--lantern); color: #fff; }
 .pill:hover { background: rgba(242, 182, 50, .15); }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

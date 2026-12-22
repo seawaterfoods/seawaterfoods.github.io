@@ -28,8 +28,6 @@
       <button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
       <button type="button" class="help" data-help="help" title="說明系統怎麼做" aria-label="說明系統怎麼做">?</button>
     </div>
-    <span id="userSlot" class="row" style="flex:none"></span>
-    <button type="button" class="help" data-help="jwt" title="登入與 JWT" aria-label="登入與 JWT">?</button>
   </div>
 </header>
 
@@ -54,15 +52,15 @@
     </div>
     <div>
       <h1>今天吃什麼？<br><em>搖一支籤</em>就決定</h1>
-      <p class="lead">依位置、營業時間、預算和不吃的東西，從附近的虛構店家抽出一道菜，或一組超商組合。
-        登入後照你的問卷加權。 <button type="button" class="help" data-help="architecture" title="整體架構" aria-label="整體架構">?</button></p>
+      <p class="lead">從 1500 公尺內營業中的虛構店家平均抽一家，餐廳再從菜單抽一道菜，超商就配一組主食、配菜、飲料。
+        <button type="button" class="help" data-help="architecture" title="整體架構" aria-label="整體架構">?</button></p>
       <div class="places" id="places" role="group" aria-label="位置">
         <button type="button" class="chip on" data-place="demo" aria-pressed="true">📍 <span id="placeName">示範廣場</span></button>
         <button type="button" class="chip" data-place="mine" aria-pressed="false">🧭 用我的位置</button>
         <button type="button" class="chip" data-place="none" aria-pressed="false">🚫 不給位置</button>
       </div>
       <button type="button" class="draw-btn" id="drawBtn">搖一支籤</button>
-      <div class="who" id="who"></div>
+      <div class="who" id="who"><b>免登入</b>，每個人都是遊客。抽選結果不會存起來，示範資料只在你的瀏覽器裡。</div>
     </div>
   </div>
 </section>
@@ -72,23 +70,14 @@
   <div id="result"></div>
 
   <div class="cards">
-    <section class="card" id="prefCard">
-      <h3>📝 偏好問卷</h3>
-      <p>口味、喜歡的類型、不吃的東西、預算、份量、交通方式，全部選填。</p>
-      <div class="empty">登入示範帳號後可以填寫。</div>
-    </section>
     <section class="card" id="todayCard">
-      <h3>🎋 今天的籤</h3>
-      <div class="empty">今天還沒抽。每天最多抽 5 次。</div>
-    </section>
-    <section class="card" id="historyCard">
-      <h3>📜 最近 14 天</h3>
-      <div class="empty">登入後，抽過的籤會記在這裡。</div>
+      <h3>🎋 今天抽過的籤</h3>
+      <div class="empty">還沒抽過。這裡只是頁面上的暫存，後端不建任何紀錄。</div>
     </section>
   </div>
 
   <footer class="foot">
-    <span>這是技術示範：店家、菜單、帳號都是虛構的，不能訂餐。後端程式在你的瀏覽器裡執行，資料只存在這個瀏覽器的 localStorage。</span>
+    <span>這是技術示範：店家與菜單都是虛構的，不能訂餐。後端程式在你的瀏覽器裡執行，資料只存在這個瀏覽器的 localStorage。</span>
     <span class="row">
       <button type="button" class="small-btn" data-help="architecture">整體架構</button>
       <button type="button" class="small-btn" data-help="demo-mode">Demo 模式</button>
@@ -110,15 +99,13 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<!-- 後端核心：crypto 與 jwt 直接沿用海味鮮市；其餘是抽抽樂自己的 core，Demo 模式在瀏覽器執行 -->
-<script src="../shop/backend/core/crypto.js"></script>
-<script src="../shop/backend/core/jwt.js"></script>
+<!-- 後端核心：Demo 模式在瀏覽器執行，和 tools/test-meal.mjs 測的是同一份 -->
 <script src="backend/core/enums.js"></script>
 <script src="backend/core/seed.js"></script>
 <script src="backend/core/place.js"></script>
 <script src="backend/core/schema.js"></script>
-<script src="backend/core/modules/auth.js"></script>
 <script src="backend/core/modules/catalog.js"></script>
+<script src="backend/core/modules/info.js"></script>
 <script src="backend/core/service.js"></script>
 
 <!-- 前端 -->
@@ -126,7 +113,6 @@
 <script src="js/api.js"></script>
 <script src="js/ui-core.js"></script>
 <script src="js/help.js"></script>
-<script src="js/ui-auth.js"></script>
 <script src="js/ui-log.js"></script>
 <script src="js/main.js"></script>
 </body>

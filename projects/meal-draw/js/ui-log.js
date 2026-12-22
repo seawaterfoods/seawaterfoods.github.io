@@ -1,5 +1,5 @@
 /**
- * 🛠 API 紀錄：最近的請求與回應 JSON（token 與密碼已在 Api 遮掉）。
+ * 🛠 API 紀錄：最近的請求與回應 JSON。
  * 抽屜開著時有新請求會即時更新。
  */
 var Log = (function () {

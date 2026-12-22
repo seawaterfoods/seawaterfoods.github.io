@@ -7,19 +7,20 @@
  *   @Transactional + 列鎖                deps.lock 直接執行（瀏覽器單執行緒）
  *   Clock（Asia/Taipei）                 deps.now = 現在時間 + 示範時鐘偏移
  *   Random                               deps.random = Math.random
- *   APP_JWT_SECRET 或啟動時隨機金鑰      localStorage 裡隨機產生的金鑰
- *   DemoAccounts、DemoCatalog            資料是空的時候 service.seed()
+ *   GuestRateLimiter 的計數              deps.counter（記憶體）
+ *   DemoCatalog                          資料是空的時候 service.seed()
  *
- * Java 對照：同一個 DrawService，正式環境注入真的 Clock 與 Random，
+ * 部落格版只有遊客模式，沒有帳號，也就不需要 JWT 金鑰。
+ *
+ * Java 對照：同一個 GuestController，正式環境注入真的 Clock 與 Random，
  *           測試注入 DrawTestConfig 的 MutableClock 與固定種子的 Random。
  */
 var DemoBackend = (function () {
   'use strict';
 
   var DB_KEY = 'meal_demo_db';
-  var SECRET_KEY = 'meal_demo_secret';
   var CLOCK_KEY = 'meal_clock_offset';
-  var DB_VERSION = 1; // 資料表結構或 seed 形狀變動時遞增，舊資料會自動重建
+  var DB_VERSION = 2; // 資料表結構或 seed 形狀變動時遞增，舊資料會自動重建
 
   function LocalStorageRepo() {
     var db = null;
@@ -53,18 +54,6 @@ var DemoBackend = (function () {
     };
   }
 
-  function randomHex(len) {
-    var bytes = new Uint8Array(Math.ceil(len / 2));
-    crypto.getRandomValues(bytes);
-    return Array.prototype.map.call(bytes, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('').slice(0, len);
-  }
-
-  function secret() {
-    var s = localStorage.getItem(SECRET_KEY);
-    if (!s) { s = randomHex(64); localStorage.setItem(SECRET_KEY, s); }
-    return s;
-  }
-
   /** 示範時鐘偏移（毫秒）。用來示範營業時間與跨日，0 代表現在 */
   function clockOffset() {
     var n = Number(localStorage.getItem(CLOCK_KEY));
@@ -96,8 +85,6 @@ var DemoBackend = (function () {
       lock: function (fn) { return fn(); },
       now: now,
       random: Math.random,
-      randomHex: randomHex,
-      secret: secret(),
       counter: counter,
       logError: function (e) { console.error('[demo backend]', e); }
     });
@@ -105,7 +92,7 @@ var DemoBackend = (function () {
     return service;
   }
 
-  /** 清掉示範資料並重建（帳號、餐廳、菜單、超商品類回到初始狀態，抽選紀錄清空） */
+  /** 清掉示範資料並重建（餐廳、菜單、超商品類回到初始狀態） */
   function reset() {
     localStorage.removeItem(DB_KEY);
     return create();

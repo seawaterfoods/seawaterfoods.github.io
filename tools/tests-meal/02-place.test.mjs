@@ -59,12 +59,12 @@ export default (test, { createTestService, assert, at }) => {
     assert.deepEqual(near, [...near].sort(), '依編號排序，結果可重現');
   });
 
-  test('catalog：示範資料寫進餐廳、菜單、超商品類', () => {
+  test('catalog：示範資料寫進餐廳、菜單、超商品類，只有這三張表', () => {
     const { deps } = createTestService();
+    assert.deepEqual(Object.keys(deps.repo.dump()).sort(), ['convenience_items', 'menu_items', 'restaurants']);
     assert.equal(deps.repo.list('restaurants').length, 15);
     assert.equal(deps.repo.list('menu_items').length, 88);
     assert.equal(deps.repo.list('convenience_items').length, 15);
-    assert.equal(deps.repo.list('users').length, 3);
     const names = JSON.stringify(deps.repo.list('restaurants'));
     assert.ok(!names.includes('麵條研究所'), '店名不進資料表');
   });
