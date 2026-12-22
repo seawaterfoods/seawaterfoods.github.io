@@ -1,5 +1,18 @@
 [
   {
+    "slug": "meal-draw-browser",
+    "title": "把抽抽樂從 Spring Boot 搬進瀏覽器",
+    "date": "2026-12-22 14:22:06",
+    "category": "專案紀錄",
+    "tags": [
+      "JavaScript",
+      "Spring Boot",
+      "測試"
+    ],
+    "cover": "",
+    "excerpt": "這個網站放在 GitHub Pages，只能放 HTML、JS、CSS 這種靜態檔，沒有地方跑 Java。上一篇的 meal draw 想讓人點開就玩，只能把它改寫成瀏覽器跑得動的 JavaScript。 這篇記搬的過程：Java 的類別各…"
+  },
+  {
     "slug": "meal-draw-spring-boot",
     "title": "用 Spring Boot 做吃什麼抽抽樂",
     "date": "2026-12-22 14:11:54",
