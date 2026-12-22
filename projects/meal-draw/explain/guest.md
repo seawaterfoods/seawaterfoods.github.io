@@ -104,29 +104,33 @@ function storeResponse(result, now) {
 
 部落格版的示範資料全是整理過的菜（`CURATED`），`menuNote` 都是 `null`。推測與回報的分支照 Java 版留著，測試直接改資料列來驗。
 
-**Demo 的計數器**（`js/demo-backend.js`）只放記憶體，重新整理頁面就歸零。視窗用 `deps.now` 判斷，也就是含示範時鐘偏移的時間，和核心看到的「現在」一致：
+**Demo 的計數器**（`js/demo-backend.js`，節錄）只放記憶體，重新整理頁面就歸零。視窗用 `deps.now` 判斷，也就是含示範時鐘偏移的時間，和核心看到的「現在」一致：
 
 ```js
-function live(c, t) { return c && c.start <= t && t < c.until; }
-var counter = {
-  get: function (key) {
-    var c = counters[key];
-    return live(c, now().getTime()) ? c.count : 0;
-  },
-  incr: function (key, ttlSec) {
-    var t = now().getTime();
-    var c = counters[key];
-    if (!live(c, t)) c = counters[key] = { count: 0, start: t, until: t + ttlSec * 1000 };
-    return ++c.count;
-  }
-};
+function createCounter(clock) {
+  var counters = {};
+  function live(c, t) { return c && c.start <= t && t < c.until; }
+  return {
+    get: function (key) {
+      var c = counters[key];
+      return live(c, clock()) ? c.count : 0;
+    },
+    incr: function (key, ttlSec) {
+      var t = clock();
+      var c = counters[key];
+      if (!live(c, t)) c = counters[key] = { count: 0, start: t, until: t + ttlSec * 1000 };
+      return ++c.count;
+    }
+  };
+}
+var counter = createCounter(function () { return now().getTime(); });
 ```
 
-`c.start <= t` 這個條件是給示範時鐘用的：時鐘往回撥時，舊視窗的開始時間會在「未來」，當作過期，不然會被卡住。
+`c.start <= t` 這個條件是給示範時鐘用的：時鐘往回撥時，舊視窗的開始時間會在「未來」，當作過期，不然會被卡住。往前撥超過一分鐘，`t < c.until` 不成立，視窗也會重開。`tools/test-meal.mjs` 用 `node:vm` 載入這個檔案，拿同一個 `createCounter` 配固定時鐘來測。
 
 **前端**（`js/ui-draw.js`）：📍 示範廣場的座標來自 `demoInfo`；🧭 用我的位置呼叫 `navigator.geolocation`，座標取到小數點後 4 位，只放在頁面記憶體；拒絕或逾時就提示並改成 🚫 不給位置。籤筒搖約 1 秒，和 API 請求同時進行，兩邊都完成才攤開籤紙。「今天抽過的籤」存在這個分頁的 sessionStorage，不經過後端。
 
-**測試**：`tools/tests-meal/04-guest.test.mjs`，第 21 次 429、驗證失敗也算次數、61 秒後恢復、滿 60 秒那一刻就是新視窗、不同 `clientKey` 分開算，以及三種結果卡的每個欄位。
+**測試**：`tools/tests-meal/04-guest.test.mjs`，第 21 次 429、驗證失敗也算次數、61 秒後恢復、滿 60 秒那一刻就是新視窗、時鐘往回撥或往前撥都重新計數、不同 `clientKey` 分開算，以及三種結果卡的每個欄位。
 
 ## Java 對照
 
@@ -196,7 +200,7 @@ public class GuestRateLimiter {
 位置驗證是 record 上的方法：
 
 ```java
-// meal-draw：src/main/java/tw/mealdraw/draw/DrawRequest.java
+// meal-draw：src/main/java/tw/mealdraw/draw/DrawRequest.java（節錄）
 /** lat、lng 要嘛都給、要嘛都不給；都不給就只抽類別。 */
 public record DrawRequest(Double lat, Double lng) {
 
@@ -268,7 +272,7 @@ void guest_newWindow_allowedAgain() throws Exception {
 | `deps.counter` 的 `get`／`incr` | `GuestRateLimiter` 的 `Map<String, Window>` | 記憶體計數，固定一分鐘視窗 |
 | `checkRate` 排在 `location` 前面 | `limiter.check` 排在 `request.validate()` 前面 | 錯誤的請求也算次數 |
 | `ctx.bad(…)` → 400 | `ApiException(BAD_REQUEST, "INVALID_BODY", …)` | 訊息改成中文 |
-| `typeof lat !== 'number'` | `Double lat` 由 Jackson 轉型 | JS 沒有型別，要自己檢查 |
+| `typeof lat !== 'number'` | `Double lat` 由 Jackson 轉型 | Java 版型別錯在進 controller 前就回 400；本站在 handler 裡自己檢查 |
 | `fallbackResponse`／`storeResponse` | `DrawResponse.fallback`／`DrawResponse.store` | 兩個工廠方法，欄位相同 |
 | `id: null` | `DrawResponse.store(null, …)` | 遊客沒有紀錄 |
 | 不寫任何資料表 | `@Transactional(readOnly = true)` | 遊客抽選唯讀 |
@@ -277,7 +281,7 @@ Java 版的 `DrawResponse` 還有一個 `question` 欄位，是會員抽選時�
 
 ## 面試重點
 
-- **為什麼頻率限制排在驗證前面？** 驗證放前面的話，送壞掉的請求不會被計數，有人可以一直送錯的格式探測，伺服器照樣要解析與回應。先計數再驗證，任何請求都算一次。`guest_errorsStillCountTowardLimit` 就是在測這件事。
+- **為什麼頻率限制排在驗證前面？** 驗證放前面的話，送壞掉的請求不會被計數，有人可以一直送錯的格式探測，伺服器照樣要解析與回應。Java 版在 controller 裡先 `limiter.check` 再 `request.validate()`，所以 `{"lat":25.0}` 這種只給一個的請求也算一次，`guest_errorsStillCountTowardLimit` 就是在測這件事。不過 Java 版只管得到進了 controller 的請求：讀不懂的本文（壞 JSON、`{"lat":true}`）在 Jackson 轉成 `DrawRequest` 時就失敗，由 `ProblemHandlers.handleHttpMessageNotReadable` 回 400，不會計數；`{"lat":"25.0"}` 這種字串數字則會被 Jackson 轉成 `Double` 接受。部落格版沒有這一層，`guestDraw` 的請求一律進 handler，先計數再檢查，型別錯也算一次，lat、lng 只收 number。
 - **被擋下的請求要不要加一？** Java 版不加：先看計數，已經 20 次就丟例外，`windows.put` 不會執行。所以視窗一到就恢復，不會因為持續被擋而一直延長。部落格版的 `checkRate` 照這個順序寫。
 - **固定視窗有什麼缺點？** 在視窗交界前後各送 20 次，短時間內可以送到 40 次。要更平滑可以用滑動視窗或 token bucket。遊客抽選是唯讀操作，固定視窗夠用，也最容易測。
 - **IP 當鍵會不會有隱私問題？** Java 版的 IP 只放在記憶體的 Map 當鍵，不寫 log、不存檔，視窗過期就清掉。部落格版連 IP 都沒有，全部在你的瀏覽器裡。

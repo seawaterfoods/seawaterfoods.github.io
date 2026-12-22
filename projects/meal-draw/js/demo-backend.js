@@ -67,24 +67,29 @@ var DemoBackend = (function () {
   }
 
   /**
-   * 計數器（遊客頻率限制），只放記憶體；重新整理頁面就歸零。
-   * 視窗用 deps.now 的時間（含示範時鐘偏移）判斷，和核心看到的時間一致。
-   * 示範時鐘往回撥時，現在會早於視窗開始，這個視窗也當作過期，免得被一個「未來的視窗」卡住。
+   * 固定視窗計數器（遊客頻率限制），只放記憶體；重新整理頁面就歸零。
+   * clock() 回傳毫秒。Demo 傳 deps.now 的時間（含示範時鐘偏移），和核心看到的時間一致；
+   * tools/test-meal.mjs 用 vm 載入本檔，傳固定時鐘，測的是同一份程式（載入本檔不會碰 localStorage）。
+   * 時鐘往前超過視窗：t >= until，視窗重開。
+   * 示範時鐘往回撥：現在早於視窗開始，這個視窗也當作過期，免得被一個「未來的視窗」卡住。
    */
-  var counters = {};
-  function live(c, t) { return c && c.start <= t && t < c.until; }
-  var counter = {
-    get: function (key) {
-      var c = counters[key];
-      return live(c, now().getTime()) ? c.count : 0;
-    },
-    incr: function (key, ttlSec) {
-      var t = now().getTime();
-      var c = counters[key];
-      if (!live(c, t)) c = counters[key] = { count: 0, start: t, until: t + ttlSec * 1000 };
-      return ++c.count;
-    }
-  };
+  function createCounter(clock) {
+    var counters = {};
+    function live(c, t) { return c && c.start <= t && t < c.until; }
+    return {
+      get: function (key) {
+        var c = counters[key];
+        return live(c, clock()) ? c.count : 0;
+      },
+      incr: function (key, ttlSec) {
+        var t = clock();
+        var c = counters[key];
+        if (!live(c, t)) c = counters[key] = { count: 0, start: t, until: t + ttlSec * 1000 };
+        return ++c.count;
+      }
+    };
+  }
+  var counter = createCounter(function () { return now().getTime(); });
 
   var service = null;
 
@@ -118,6 +123,7 @@ var DemoBackend = (function () {
     now: now,
     clockOffset: clockOffset,
     setClockOffset: setClockOffset,
+    createCounter: createCounter,
     CLOCK_KEY: CLOCK_KEY,
     DB_KEY: DB_KEY
   };

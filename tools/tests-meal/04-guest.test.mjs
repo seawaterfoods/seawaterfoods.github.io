@@ -222,6 +222,25 @@ export default (test, { createTestService, assert }) => {
     assert.equal(call('guestDraw', {}).ok, true);
   });
 
+  // 以下兩個測試用的計數器就是 js/demo-backend.js 的 createCounter（test-meal.mjs 以 vm 載入）
+  test('guest：時鐘往回撥，舊視窗作廢，從撥到的時間重新計數（示範時鐘）', () => {
+    const { call, setNow } = createTestService();
+    for (let i = 0; i < 20; i++) call('guestDraw', {});
+    assert.equal(call('guestDraw', {}).status, 429);
+    setNow('2026-12-22 11:30');   // 撥回半小時前：舊視窗的開始時間在「未來」
+    for (let i = 0; i < 20; i++) assert.equal(call('guestDraw', {}).ok, true, '往回撥後第 ' + (i + 1) + ' 次');
+    assert.equal(call('guestDraw', {}).status, 429, '新視窗一樣是 20 次');
+  });
+
+  test('guest：時鐘往前撥超過一分鐘，視窗重開', () => {
+    const { call, setNow } = createTestService();
+    for (let i = 0; i < 20; i++) call('guestDraw', {});
+    assert.equal(call('guestDraw', {}).status, 429);
+    setNow('2026-12-23 03:00');   // 撥到隔天凌晨
+    for (let i = 0; i < 20; i++) assert.equal(call('guestDraw', {}).ok, true, '往前撥後第 ' + (i + 1) + ' 次');
+    assert.equal(call('guestDraw', {}).status, 429);
+  });
+
   test('guest：沒注入計數器時不做頻率限制', () => {
     const { call } = createTestService({ deps: { counter: undefined } });
     for (let i = 0; i < 25; i++) assert.equal(call('guestDraw', {}).ok, true);

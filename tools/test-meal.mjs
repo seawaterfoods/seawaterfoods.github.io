@@ -32,6 +32,17 @@ function loadCore() {
   return context;
 }
 
+/**
+ * 用 vm 載入前端的 js/demo-backend.js，只取它的 createCounter。
+ * 載入時只定義函式，不碰 localStorage；之後也只呼叫 createCounter，所以 node 下不需要 localStorage。
+ */
+function loadDemoBackend() {
+  const context = vm.createContext({});
+  const file = join(root, 'projects', 'meal-draw', 'js', 'demo-backend.js');
+  vm.runInContext(readFileSync(file, 'utf8'), context, { filename: 'demo-backend.js' });
+  return context.DemoBackend;
+}
+
 export function memoryRepo() {
   let tables = {};
   const copy = o => JSON.parse(JSON.stringify(o));
@@ -69,15 +80,8 @@ export const at = s => new Date(s.replace(' ', 'T') + ':00+08:00');
 export function createTestService(opt = {}) {
   const ctx = loadCore();
   const clock = { now: opt.now || at('2026-12-22 12:00') };
-  const counters = {};
-  const counter = {
-    get: k => (counters[k] && counters[k].until > clock.now.getTime() ? counters[k].count : 0),
-    incr: (k, ttl) => {
-      const now = clock.now.getTime();
-      if (!counters[k] || counters[k].until <= now) counters[k] = { count: 0, until: now + ttl * 1000 };
-      return ++counters[k].count;
-    }
-  };
+  // 計數器直接用 Demo 的實作（js/demo-backend.js 的 createCounter），只把時鐘換成固定時鐘
+  const counter = loadDemoBackend().createCounter(() => clock.now.getTime());
   const errors = [];
   const deps = {
     repo: memoryRepo(),

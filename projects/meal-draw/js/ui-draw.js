@@ -2,7 +2,7 @@
  * 遊客抽選的畫面：位置選擇、籤筒動畫、籤紙、今天抽過的籤。
  *
  * - 位置：📍 示範廣場（座標來自 demoInfo）、🧭 用我的位置（navigator.geolocation）、🚫 不給位置。
- *   定位失敗就提示並改成不給位置。真實位置附近沒有虛構店家，會拿到保底，籤紙上的 tip 會說明。
+ *   定位失敗（含 15 秒沒有回應）就提示並改成不給位置。真實位置附近沒有虛構店家，會拿到保底，籤紙上的 tip 會說明。
  * - 籤筒：搖動約 1 秒，同時呼叫 guestDraw；兩邊都好了才攤開籤紙。籤筒是 <button>，Enter、空白鍵都能抽。
  * - 籤紙三種版面：餐廳（一道菜）、超商（主食＋配菜＋飲料）、保底（超商組合或一個類別，二選一）。
  * - 今天抽過的籤：只存在這個分頁的 sessionStorage，不經過後端。
@@ -13,8 +13,10 @@ var Draw = (function () {
 
   var TODAY_KEY = 'meal_today_draws';
   var SHAKE_MS = 1100;
+  var LOCATE_MS = 15000;   // 使用者不理會權限提示時，最多等這麼久就改成不給位置
   var drawing = false;
   var myCoords = null;     // 這次開頁面取得的真實位置，只放記憶體
+  var announced = false;   // 「已取得位置」只提示第一次
   var count = 0;
 
   function reducedMotion() {
@@ -39,34 +41,57 @@ var Draw = (function () {
     return '取得不到你的位置';
   }
 
-  /** 真實位置取到小數點後 4 位（約 10 公尺），只用在這次請求，不存起來 */
+  /**
+   * 真實位置取到小數點後 4 位（約 10 公尺），只用在這次請求，不存起來。
+   * getCurrentPosition 的 timeout 要等使用者回應權限提示後才開始算，
+   * 使用者一直不理提示的話它不會回來，所以外面再包一個自己的計時器。
+   */
   var locating = null;      // 定位進行中的 Promise：點選後馬上按抽，不會再問一次
   function locate() {
     if (myCoords) return Promise.resolve(myCoords);
     if (locating) return locating;
     if (!navigator.geolocation) return Promise.reject(new Error('這個瀏覽器不支援定位'));
     locating = new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        settled = true;
+        reject(new Error('定位逾時'));
+      }, LOCATE_MS);
       navigator.geolocation.getCurrentPosition(function (p) {
         var round = function (n) { return Math.round(n * 10000) / 10000; };
-        myCoords = { lat: round(p.coords.latitude), lng: round(p.coords.longitude) };
+        myCoords = { lat: round(p.coords.latitude), lng: round(p.coords.longitude) };   // 晚到也留著，下次直接用
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         resolve(myCoords);
-      }, function (e) { reject(new Error(geoMessage(e))); }, { timeout: 10000, maximumAge: 300000 });
+      }, function (e) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error(geoMessage(e)));
+      }, { timeout: 10000, maximumAge: 300000 });
     });
     locating.then(function () { locating = null; }, function () { locating = null; });
     return locating;
   }
 
+  var usingMine = null;     // 點選 🧭 與按抽共用同一次結果，提示只出現一次
   function useMine() {
+    if (usingMine) return usingMine;
     var chip = document.querySelector('#places [data-place="mine"]');
     chip.classList.add('busy');
-    return locate().then(function (c) {
-      UI.toast('已取得你的位置。附近沒有虛構店家的話，會拿到保底結果', 3500);
+    usingMine = locate().then(function (c) {
+      if (!announced) {
+        announced = true;
+        UI.toast('已取得你的位置。附近沒有虛構店家的話，會拿到保底結果', 3500);
+      }
       return c;
     }, function (e) {
       UI.toast(e.message + '，改成不給位置', 3500);
       setPlace('none');
       return null;
-    }).then(function (c) { chip.classList.remove('busy'); return c; });
+    }).then(function (c) { chip.classList.remove('busy'); usingMine = null; return c; });
+    return usingMine;
   }
 
   /** 依目前的位置選擇，回傳 {lat, lng} 或 null（不給位置） */
@@ -101,7 +126,11 @@ var Draw = (function () {
     var request = currentLocation().then(function (loc) { return Api.call('guestDraw', loc || {}); });
     Promise.all([request, wait(reduce ? 200 : SHAKE_MS)]).then(function (r) {
       show(r[0], reduce);
-    }, showError).then(function () {
+    }, showError).catch(function (e) {
+      // 畫籤紙或錯誤訊息時出錯（例如 sessionStorage 被改壞），也不能讓籤筒一直鎖著
+      console.error('[draw]', e);
+      try { UI.toast('畫面出了點問題，請再抽一次', 3000); } catch (e2) { /* 連提示都出不來就算了 */ }
+    }).then(function () {
       drawing = false;
       btn.disabled = false;
       tube.removeAttribute('aria-busy');
@@ -200,8 +229,16 @@ var Draw = (function () {
   }
 
   // ---------- 今天抽過的籤（sessionStorage，不經後端） ----------
+  /** sessionStorage 可能被手動改過，只收欄位齊全的物件 */
+  function validEntry(e) {
+    return e !== null && typeof e === 'object' && !Array.isArray(e) &&
+      typeof e.at === 'number' && isFinite(e.at) && typeof e.ymd === 'string' &&
+      typeof e.kind === 'string' && typeof e.title === 'string' && typeof e.sub === 'string';
+  }
   function loadToday() {
-    try { return JSON.parse(sessionStorage.getItem(TODAY_KEY) || '[]'); } catch (e) { return []; }
+    var list;
+    try { list = JSON.parse(sessionStorage.getItem(TODAY_KEY) || '[]'); } catch (e) { return []; }
+    return Array.isArray(list) ? list.filter(validEntry) : [];
   }
   function saveToday(list) {
     try { sessionStorage.setItem(TODAY_KEY, JSON.stringify(list.slice(0, 30))); } catch (e) { /* 存不了就算了 */ }
@@ -226,6 +263,7 @@ var Draw = (function () {
 
   var KIND_LABEL = { RESTAURANT: '餐廳', CONVENIENCE: '超商', FALLBACK: '保底' };
   var KIND_CLASS = { RESTAURANT: 'ACCEPTED', CONVENIENCE: 'DRAWN', FALLBACK: 'SKIPPED' };
+  function own(map, k, fallback) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : fallback; }
 
   function hhmm(ms) {
     var sec = MealPlaces.taipei(ms).sec;
@@ -233,15 +271,22 @@ var Draw = (function () {
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
+  var renderedYmd = null;
+  /** 示範時鐘每 30 秒更新時呼叫：台北日期換了才重畫，免得打斷正在操作的按鈕 */
+  function renderTodayIfDateChanged() {
+    if (todayYmd() !== renderedYmd) renderToday();
+  }
+
   function renderToday() {
     var ymd = todayYmd();
+    renderedYmd = ymd;
     var list = loadToday().filter(function (e) { return e.ymd === ymd; });
     $('todayCard').innerHTML =
       '<h3>🎋 今天抽過的籤 <span class="muted" style="font-size:13px;font-weight:400">' + esc(ymd) + '</span></h3>' +
       (list.length ?
         '<ul class="history">' + list.map(function (e) {
           return '<li><time>' + hhmm(e.at) + '</time><span><b>' + esc(e.title) + '</b><br><span class="muted">' + esc(e.sub) +
-            '</span></span><span class="status ' + (KIND_CLASS[e.kind] || '') + '">' + esc(KIND_LABEL[e.kind] || e.kind) + '</span></li>';
+            '</span></span><span class="status ' + own(KIND_CLASS, e.kind, '') + '">' + esc(own(KIND_LABEL, e.kind, '其他')) + '</span></li>';
         }).join('') + '</ul>' +
         '<p style="margin-top:10px">只存在這個分頁的 sessionStorage，關掉分頁就沒了，後端不建任何紀錄。 ' +
         '<button type="button" class="small-btn" id="todayClear">清掉</button></p>'
@@ -265,6 +310,7 @@ var Draw = (function () {
       if (e.target.closest('#todayClear')) { saveToday([]); renderToday(); }
     });
     UI.on('clock:changed', renderToday);
+    UI.on('clock:tick', renderTodayIfDateChanged);
     renderToday();
   }
 

@@ -88,7 +88,8 @@ var Clock = (function () {
       if (e.target.closest('#clockNow')) apply(0);
     });
     refresh();
-    setInterval(refresh, 30000);
+    // 每 30 秒更新頂部按鈕，並通知其他畫面（例如「今天抽過的籤」跨過午夜要換一天）
+    setInterval(function () { refresh(); UI.emit('clock:tick'); }, 30000);
   }
 
   return { init: init, open: open };
