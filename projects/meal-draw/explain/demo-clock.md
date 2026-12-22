@@ -27,13 +27,16 @@ flowchart LR
 
 ## 本站實作
 
-**只存一個數字**（`projects/meal-draw/js/demo-backend.js`，節錄）：偏移的毫秒數。存的是偏移，時間才會繼續走：
+**只存一個數字**（`projects/meal-draw/js/demo-backend.js`，節錄）：偏移的毫秒數。存的是偏移，時間才會繼續走。偏移最多前後 400 天，localStorage 裡的值被改成 `1e300` 這種數字時，`Date.now() + 偏移` 會變成 Invalid Date，營業時間判斷與頻率限制的視窗都跟著失效，所以超出範圍、不是數字或讀不到都當成 0：
 
 ```js
-/** 示範時鐘偏移（毫秒）。用來示範營業時間與跨日，0 代表現在 */
+var MAX_CLOCK_OFFSET = 400 * 86400000; // 最多撥前後 400 天；超過的值（例如被改成 1e300）會讓時間變成 Invalid Date
+
+/** 示範時鐘偏移（毫秒）。用來示範營業時間與跨日，0 代表現在；讀不到或超出範圍也當成 0 */
 function clockOffset() {
-  var n = Number(localStorage.getItem(CLOCK_KEY));
-  return isFinite(n) ? n : 0;
+  var n;
+  try { n = Number(localStorage.getItem(CLOCK_KEY)); } catch (e) { return 0; }
+  return isFinite(n) && Math.abs(n) <= MAX_CLOCK_OFFSET ? n : 0;
 }
 function now() { return new Date(Date.now() + clockOffset()); }
 /** 設定示範時鐘：傳 0 回到現在 */
@@ -53,6 +56,10 @@ function setTo(ymd, hm, focus) {
   var ms = Date.parse(ymd + 'T' + hm + ':00+08:00');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hm) || isNaN(ms)) {
     UI.toast('日期或時間格式不對', 2600);
+    return;
+  }
+  if (Math.abs(ms - Date.now()) > DemoBackend.MAX_CLOCK_OFFSET) {
+    UI.toast('示範時鐘最多撥到前後 400 天', 2600);
     return;
   }
   apply(ms - Date.now(), focus);

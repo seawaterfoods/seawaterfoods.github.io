@@ -128,7 +128,7 @@ var counter = createCounter(function () { return now().getTime(); });
 
 `c.start <= t` 這個條件是給示範時鐘用的：時鐘往回撥時，舊視窗的開始時間會在「未來」，當作過期，不然會被卡住。往前撥超過一分鐘，`t < c.until` 不成立，視窗也會重開。`tools/test-meal.mjs` 用 `node:vm` 載入這個檔案，拿同一個 `createCounter` 配固定時鐘來測。
 
-**前端**（`js/ui-draw.js`）：📍 示範廣場的座標來自 `demoInfo`；🧭 用我的位置呼叫 `navigator.geolocation`，座標取到小數點後 4 位，只放在頁面記憶體；拒絕或逾時就提示並改成 🚫 不給位置。籤筒搖約 1 秒，和 API 請求同時進行，兩邊都完成才攤開籤紙。「今天抽過的籤」存在這個分頁的 sessionStorage，不經過後端。
+**前端**（`js/ui-draw.js`）：📍 示範廣場的座標來自 `demoInfo`；🧭 用我的位置呼叫 `navigator.geolocation`，座標取到小數點後 4 位，只放在頁面記憶體；拒絕或逾時就提示並改成 🚫 不給位置；等定位時已經改選別的位置，就只提示，不蓋掉使用者的選擇。籤筒搖約 1 秒，和 API 請求同時進行，兩邊都完成才攤開籤紙。「今天抽過的籤」存在這個分頁的 sessionStorage，不經過後端。
 
 **測試**：`tools/tests-meal/04-guest.test.mjs`，第 21 次 429、驗證失敗也算次數、61 秒後恢復、滿 60 秒那一刻就是新視窗、時鐘往回撥或往前撥都重新計數、不同 `clientKey` 分開算，以及三種結果卡的每個欄位。
 

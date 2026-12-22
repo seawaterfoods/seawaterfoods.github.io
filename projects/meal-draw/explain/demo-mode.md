@@ -47,14 +47,16 @@ reset({ table: rows })
 
 ```js
 var repo = LocalStorageRepo();
-service = createMealService({
+var created = createMealService({
   repo: repo,
   now: now,
   random: Math.random,
   counter: counter,
   logError: function (e) { console.error('[demo backend]', e); }
 });
-if (repo.isEmpty()) service.seed();
+// 寫入失敗（空間滿了、被封鎖）會丟例外，service 維持 null，下一次請求再試
+if (repo.isEmpty()) created.seed();
+service = created;
 ```
 
 - `repo`：`LocalStorageRepo`，整個資料庫存在 localStorage 的 `meal_demo_db`。
@@ -66,9 +68,9 @@ if (repo.isEmpty()) service.seed();
 
 **資料表欄位都是純值**：集合存成 `'BEEF,PORK'`，Map 存 JSON 字串，時間存毫秒數字，日期存 `'YYYY-MM-DD'`。讀回時一律經 `Number()`、`ctx.bool()`、`ctx.list()` 轉換，所以同一份核心之後放到 Google Sheets 這種「全部變字串」的儲存也能用。
 
-**資料版本**：`DB_VERSION` 是 2。第一版有帳號與會員資料表，改成只有遊客模式後拿掉了，所以遞增一次。資料表結構或 seed 形狀改了就遞增，舊瀏覽器裡的資料會自動重建。頁尾的「重置示範資料」則是手動清掉 `meal_demo_db` 再 seed 一次。
+**資料版本**：`DB_VERSION` 是 2。第一版有帳號與會員資料表，改成只有遊客模式後拿掉了，所以遞增一次。資料表結構或 seed 形狀改了就遞增，舊瀏覽器裡的資料會自動重建。版本相符但內容被改壞（缺 `tables`，或 `MealSchema` 的某張表不是陣列）也一樣當成空資料重建，不然每次抽選都會是 500。頁尾的「重置示範資料」則是手動清掉 `meal_demo_db` 再 seed 一次。
 
-**模擬網路**（`js/api.js`）：請求與回應都先 JSON 序列化再解析，前後端不共用物件；中間加 100～250ms 延遲，按鈕的「處理中」狀態才看得到。
+**模擬網路**（`js/api.js`）：請求與回應都先 JSON 序列化再解析，前後端不共用物件；中間加 100～250ms 延遲，按鈕的「處理中」狀態才看得到。瀏覽器封鎖 localStorage 或空間滿了，建立示範資料時會丟例外；這發生在 `setTimeout` 的回呼裡，Promise 不會自己失敗，所以 `Api.call` 用 try/catch 接住，轉成 500「示範資料無法載入，可能是瀏覽器封鎖了儲存空間」，籤筒才會顯示錯誤並解鎖。
 
 **示範資料**：店家來源有 22 個（18 家餐廳、4 間超商門市），其中 15 家餐廳有菜單，共 88 道菜，另有 15 個超商品類。全部虛構，從 meal-draw 的 `demo-data.yml` 轉來。
 

@@ -2,7 +2,7 @@
  * 遊客抽選的畫面：位置選擇、籤筒動畫、籤紙、今天抽過的籤。
  *
  * - 位置：📍 示範廣場（座標來自 demoInfo）、🧭 用我的位置（navigator.geolocation）、🚫 不給位置。
- *   定位失敗（含 15 秒沒有回應）就提示並改成不給位置。真實位置附近沒有虛構店家，會拿到保底，籤紙上的 tip 會說明。
+ *   定位失敗（含 15 秒沒有回應）就提示並改成不給位置；等待中已改選別的位置就只提示。真實位置附近沒有虛構店家，會拿到保底，籤紙上的 tip 會說明。
  * - 籤筒：搖動約 1 秒，同時呼叫 guestDraw；兩邊都好了才攤開籤紙。籤筒是 <button>，Enter、空白鍵都能抽。
  * - 籤紙三種版面：餐廳（一道菜）、超商（主食＋配菜＋飲料）、保底（超商組合或一個類別，二選一）。
  * - 今天抽過的籤：只存在這個分頁的 sessionStorage，不經過後端。
@@ -87,8 +87,13 @@ var Draw = (function () {
       }
       return c;
     }, function (e) {
-      UI.toast(e.message + '，改成不給位置', 3500);
-      setPlace('none');
+      // 等定位的時候使用者可能已經改選別的位置，那就只提示，不蓋掉他的選擇
+      if (UI.state.place === 'mine') {
+        UI.toast(e.message + '，改成不給位置', 3500);
+        setPlace('none');
+      } else {
+        UI.toast(e.message, 3500);
+      }
       return null;
     }).then(function (c) { chip.classList.remove('busy'); usingMine = null; return c; });
     return usingMine;

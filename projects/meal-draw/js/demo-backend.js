@@ -22,10 +22,16 @@ var DemoBackend = (function () {
   var CLOCK_KEY = 'meal_clock_offset';
   var DB_VERSION = 2; // 資料表結構或 seed 形狀變動時遞增，舊資料會自動重建
 
+  /** 版本相符，而且每張資料表都是陣列，才沿用；內容被改壞（例如缺 tables）就當成沒有資料，重新 seed */
+  function usable(db) {
+    if (!db || db.version !== DB_VERSION || !db.tables || typeof db.tables !== 'object') return false;
+    return Object.keys(MealSchema).every(function (t) { return Array.isArray(db.tables[t]); });
+  }
+
   function LocalStorageRepo() {
     var db = null;
     try { db = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || db.version !== DB_VERSION) db = { version: DB_VERSION, tables: {}, empty: true };
+    if (!usable(db)) db = { version: DB_VERSION, tables: {}, empty: true };
 
     function save() { db.empty = false; localStorage.setItem(DB_KEY, JSON.stringify(db)); }
     function rows(table) { return db.tables[table] || (db.tables[table] = []); }
@@ -54,10 +60,13 @@ var DemoBackend = (function () {
     };
   }
 
-  /** 示範時鐘偏移（毫秒）。用來示範營業時間與跨日，0 代表現在 */
+  var MAX_CLOCK_OFFSET = 400 * 86400000; // 最多撥前後 400 天；超過的值（例如被改成 1e300）會讓時間變成 Invalid Date
+
+  /** 示範時鐘偏移（毫秒）。用來示範營業時間與跨日，0 代表現在；讀不到或超出範圍也當成 0 */
   function clockOffset() {
-    var n = Number(localStorage.getItem(CLOCK_KEY));
-    return isFinite(n) ? n : 0;
+    var n;
+    try { n = Number(localStorage.getItem(CLOCK_KEY)); } catch (e) { return 0; }
+    return isFinite(n) && Math.abs(n) <= MAX_CLOCK_OFFSET ? n : 0;
   }
   function now() { return new Date(Date.now() + clockOffset()); }
   /** 設定示範時鐘：傳 0 回到現在 */
@@ -94,18 +103,22 @@ var DemoBackend = (function () {
   var service = null;
 
   function create() {
-    // 早期有登入功能時留下的 key，部落格版已經用不到
-    localStorage.removeItem('meal_token');
-    localStorage.removeItem('meal_demo_secret');
+    // 早期有登入功能時留下的 key，部落格版已經用不到；儲存空間被封鎖時清不掉也沒關係
+    try {
+      localStorage.removeItem('meal_token');
+      localStorage.removeItem('meal_demo_secret');
+    } catch (e) { /* 下面寫入示範資料時會再失敗，由 Api.call 回報錯誤 */ }
     var repo = LocalStorageRepo();
-    service = createMealService({
+    var created = createMealService({
       repo: repo,
       now: now,
       random: Math.random,
       counter: counter,
       logError: function (e) { console.error('[demo backend]', e); }
     });
-    if (repo.isEmpty()) service.seed();
+    // 寫入失敗（空間滿了、被封鎖）會丟例外，service 維持 null，下一次請求再試
+    if (repo.isEmpty()) created.seed();
+    service = created;
     return service;
   }
 
@@ -122,6 +135,7 @@ var DemoBackend = (function () {
     now: now,
     clockOffset: clockOffset,
     setClockOffset: setClockOffset,
+    MAX_CLOCK_OFFSET: MAX_CLOCK_OFFSET,
     createCounter: createCounter,
     CLOCK_KEY: CLOCK_KEY,
     DB_KEY: DB_KEY

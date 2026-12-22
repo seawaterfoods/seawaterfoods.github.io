@@ -64,10 +64,15 @@ var Help = (function () {
       '<button class="x" data-close aria-label="關閉">×</button></div>';
   }
 
+  /** 每次開說明或總覽就加一；較早的請求晚回來時序號對不上，就丟掉，不蓋掉後點的那篇 */
+  var seq = 0;
+
   function open(id, tabName) {
+    var my = ++seq;
     var el = UI.$('helpModal');
     UI.modal('helpModal', header('載入中…') + '</div>');
     load(id).then(function (doc) {
+      if (my !== seq) return;
       currentDoc = doc;
       var t = topic(id);
       var idx = TOPICS.indexOf(t);
@@ -92,6 +97,7 @@ var Help = (function () {
       el.scrollTop = 0;
       if (el.classList.contains('on') && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }).catch(function (e) {
+      if (my !== seq) return;
       el.innerHTML = header(topic(id).title) + '</div><div class="modal-body">' + UI.errorHtml(e) + '</div>';
       // 重畫後焦點會掉到 body，拉回視窗，Esc 與 Tab 才繼續有效
       if (el.classList.contains('on') && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
@@ -140,6 +146,7 @@ var Help = (function () {
 
   /** 總覽：依建議順序列出全部主題 */
   function guide() {
+    seq++;   // 還在載入的說明回來後不要蓋掉總覽
     var groups = [];
     TOPICS.forEach(function (t) {
       var g = groups.filter(function (x) { return x.name === t.group; })[0];

@@ -78,6 +78,10 @@ var Clock = (function () {
       UI.toast('日期或時間格式不對', 2600);
       return;
     }
+    if (Math.abs(ms - Date.now()) > DemoBackend.MAX_CLOCK_OFFSET) {
+      UI.toast('示範時鐘最多撥到前後 400 天', 2600);
+      return;
+    }
     apply(ms - Date.now(), focus);
   }
 

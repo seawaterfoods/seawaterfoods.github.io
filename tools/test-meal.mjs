@@ -20,8 +20,8 @@ const root = join(fileURLToPath(import.meta.url), '..', '..');
 const core = join(root, 'projects', 'meal-draw', 'backend', 'core');
 
 // ---------- 載入核心程式（順序與 index.html 相同；modules 依字母順序） ----------
-function loadCore() {
-  const context = vm.createContext({ console });
+function loadCore(globals = {}) {
+  const context = vm.createContext({ console, ...globals });
   const run = (dir, f) => vm.runInContext(readFileSync(join(dir, f), 'utf8'), context, { filename: f });
   for (const f of ['enums.js', 'seed.js', 'place.js', 'schema.js', 'engine.js']) {
     try { run(core, f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -41,6 +41,17 @@ function loadDemoBackend() {
   const file = join(root, 'projects', 'meal-draw', 'js', 'demo-backend.js');
   vm.runInContext(readFileSync(file, 'utf8'), context, { filename: 'demo-backend.js' });
   return context.DemoBackend;
+}
+
+/**
+ * 載入核心，再在同一個 context 載入前端檔（例如 demo-backend.js、api.js），回傳 context。
+ * globals 放瀏覽器才有的東西，例如假的 localStorage、setTimeout，用來測 Demo 後端與 Api.call 怎麼處理儲存空間出錯。
+ */
+function loadFrontend(files, globals = {}) {
+  const context = loadCore(globals);
+  const dir = join(root, 'projects', 'meal-draw', 'js');
+  for (const f of files) vm.runInContext(readFileSync(join(dir, f), 'utf8'), context, { filename: f });
+  return context;
 }
 
 export function memoryRepo() {
@@ -106,7 +117,7 @@ const testDir = join(root, 'tools', 'tests-meal');
 const files = readdirSync(testDir).filter(f => f.endsWith('.mjs')).sort();
 for (const f of files) {
   const mod = await import('file://' + join(testDir, f).replace(/\\/g, '/'));
-  mod.default(test, { createTestService, assert, at, seeded });
+  mod.default(test, { createTestService, assert, at, seeded, loadFrontend });
 }
 
 let failed = 0;

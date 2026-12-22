@@ -26,8 +26,15 @@ var Api = (function () {
     var started = Date.now();
     return new Promise(function (resolve) {
       setTimeout(function () {
-        var res = DemoBackend.service().handle(JSON.parse(JSON.stringify(body)));
-        resolve(JSON.parse(JSON.stringify(res)));
+        // 第一次呼叫時 DemoBackend.service() 才建立資料並寫進 localStorage，瀏覽器封鎖儲存空間或空間滿了會在這裡丟例外。
+        // 計時器裡丟出的例外不會讓 Promise 失敗，要自己接住轉成錯誤回應，畫面才會顯示錯誤、解鎖按鈕。
+        try {
+          var res = DemoBackend.service().handle(JSON.parse(JSON.stringify(body)));
+          resolve(JSON.parse(JSON.stringify(res)));
+        } catch (e) {
+          console.error('[api]', e);
+          resolve({ ok: false, code: 'INTERNAL_ERROR', status: 500, error: '示範資料無法載入，可能是瀏覽器封鎖了儲存空間' });
+        }
       }, 100 + Math.random() * 150);
     }).then(function (res) {
       record(body, res, Date.now() - started);

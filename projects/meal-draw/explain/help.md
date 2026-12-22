@@ -55,6 +55,20 @@ function parse(md) {
 }
 ```
 
+**只畫最後點的那篇**：讀過的說明有快取，沒讀過的要等 fetch。連點兩篇時，後點的那篇如果有快取會先畫好，先點的那篇晚回來又把它蓋掉。所以每次開說明或總覽都把序號加一，回應回來時序號不是最新的就丟掉：
+
+```js
+// projects/meal-draw/js/help.js（節錄）
+function open(id, tabName) {
+  var my = ++seq;
+  var el = UI.$('helpModal');
+  UI.modal('helpModal', header('載入中…') + '</div>');
+  load(id).then(function (doc) {
+    if (my !== seq) return;
+    currentDoc = doc;
+    // ……
+```
+
 **主題清單**：`TOPICS` 同時決定總覽的分組、建議閱讀順序，以及每篇底下的「上一篇／下一篇」。`hint` 寫去哪裡點、怎麼試。
 
 ```js
