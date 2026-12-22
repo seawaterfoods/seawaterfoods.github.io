@@ -218,4 +218,4 @@ Optional<AppUser> lockById(@Param("id") Long id);
 
 Java 版要先裝 JDK 25 才跑得起來，不方便直接給人點，所以我把遊客抽選搬進這個網站，做成[吃什麼抽抽樂](/projects/meal-draw/)，後端直接在瀏覽器裡跑。登入、問卷、每日上限、跳過與詢問、推測菜單和管理頁都沒有搬。部落格版的資料只存在自己的瀏覽器裡，做登入和會員資料意義不大，拿掉之後點進去就能抽。
 
-怎麼把 Spring Boot 的程式搬進瀏覽器，下一篇再寫。
+怎麼把 Spring Boot 的程式搬進瀏覽器，寫在〈[把抽抽樂從 Spring Boot 搬進瀏覽器](/blog/post/?p=meal-draw-browser)〉。

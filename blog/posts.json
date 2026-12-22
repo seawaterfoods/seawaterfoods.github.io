@@ -10,7 +10,7 @@
       "測試"
     ],
     "cover": "",
-    "excerpt": "這個網站放在 GitHub Pages，只能放 HTML、JS、CSS 這種靜態檔，沒有地方跑 Java。上一篇的 meal draw 想讓人點開就玩，只能把它改寫成瀏覽器跑得動的 JavaScript。 這篇記搬的過程：Java 的類別各…"
+    "excerpt": "這個網站放在 GitHub Pages，只能放 HTML、JS、CSS 這種靜態檔，沒有地方跑 Java。上一篇的 meal draw 想讓人點開就玩，只能把它改寫成瀏覽器跑得動的 JavaScript。 最後只搬了遊客抽選。其實登入已經做…"
   },
   {
     "slug": "meal-draw-spring-boot",
