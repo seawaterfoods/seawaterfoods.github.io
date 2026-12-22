@@ -13,7 +13,7 @@ tags: [AI,LLM,Claude Code]
 
 網站右下角的 💬 客服叫「小海」，可以找商品、查庫存、在對話裡直接下單、查單、取消訂單，處理不了的就轉給真人。網站和 Telegram Bot 用的是同一套後端。
 
-設計參考 [linyork/customer-service](https://github.com/linyork/customer-service)。聊天這件事 LLM 本來就會，我最怕它亂報價格、訂錯商品，或幫 A 客人查到 B 客人的訂單，所以下面大部分都在講怎麼擋這些事。
+設計參考 [linyork/customer-service](https://github.com/linyork/customer-service)。我最怕它亂報價格、訂錯商品，或幫 A 客人查到 B 客人的訂單。
 
 ### 流程
 
