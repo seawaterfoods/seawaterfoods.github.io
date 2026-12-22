@@ -22,7 +22,6 @@
     btn.textContent = '重置示範資料';
     DemoBackend.reset();
     UI.toast('示範資料已重置：餐廳、菜單與超商品類回到初始狀態');
-    UI.emit('data:reset');
   }
 
   function bind() {
@@ -44,7 +43,6 @@
     Api.call('demoInfo').then(function (info) {
       UI.state.info = info;
       $('placeName').textContent = info.location.name;
-      UI.emit('info', info);
     }).catch(function (e) { UI.toast('讀取示範資料失敗：' + e.message, 4000); });
 
     // ?help=<主題>：從作品集或日誌直接打開某篇說明（只接受已登記的主題）

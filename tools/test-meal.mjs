@@ -23,9 +23,7 @@ const core = join(root, 'projects', 'meal-draw', 'backend', 'core');
 function loadCore(globals = {}) {
   const context = vm.createContext({ console, ...globals });
   const run = (dir, f) => vm.runInContext(readFileSync(join(dir, f), 'utf8'), context, { filename: f });
-  for (const f of ['enums.js', 'seed.js', 'place.js', 'schema.js', 'engine.js']) {
-    try { run(core, f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  }
+  for (const f of ['enums.js', 'seed.js', 'place.js', 'schema.js', 'engine.js']) run(core, f);
   const modules = readdirSync(join(core, 'modules')).filter(f => f.endsWith('.js')).sort();
   for (const f of modules) run(join(core, 'modules'), f);
   run(core, 'service.js');

@@ -120,7 +120,6 @@ a { color: var(--lantern-2); }
 
 /* ---------- 主內容 ---------- */
 main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
-.section-title { font: 700 22px var(--title); margin: 28px 0 12px; display: flex; align-items: center; gap: 8px; }
 
 /* 籤紙（結果卡） */
 .slip { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow);
@@ -148,16 +147,11 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .combo span { background: #fff; border: 1px dashed var(--bamboo); border-radius: 8px; padding: 4px 10px; font-weight: 700; }
 .combo span small { color: var(--muted); font-weight: 400; margin-right: 4px; }
 
-/* 詢問（籤紙上方的小紙條） */
-.ask { background: var(--gold-soft); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ask b { flex: 1 1 260px; }
-
 /* 一般按鈕 */
 .btn { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 7px 16px; font-size: 15px; }
 .btn:hover { border-color: var(--bamboo); }
 .btn.primary { background: var(--lantern); border-color: var(--lantern); color: #fff; font-weight: 700; }
 .btn.primary:hover { background: var(--lantern-2); }
-.btn.ghost { background: transparent; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .small-btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 3px 10px; font-size: 13px; }
 
@@ -176,29 +170,23 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .card p { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
 
-/* 歷史紀錄 */
+/* 今天抽過的籤 */
 .history { list-style: none; padding: 0; margin: 0; }
 .history li { border-bottom: 1px dashed var(--line); padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: baseline; }
 .history time { color: var(--muted); font-size: 12px; }
 .status { font-size: 12px; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line); white-space: nowrap; }
-.status.ACCEPTED { background: #e3f1e5; border-color: #b6d9bc; color: var(--ok); }
-.status.SKIPPED { color: var(--muted); }
-.status.DRAWN { background: var(--gold-soft); border-color: var(--gold); }
+.status.RESTAURANT { background: #e3f1e5; border-color: #b6d9bc; color: var(--ok); }
+.status.CONVENIENCE { background: var(--gold-soft); border-color: var(--gold); }
+.status.FALLBACK { color: var(--muted); }
 
 /* 表單 */
 .form { display: grid; gap: 14px; }
 .form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; margin: 0; }
 .form legend { font-weight: 700; padding: 0 4px; }
-.opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.opts label { border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-size: 14px; background: #fff; cursor: pointer; user-select: none; }
-.opts input { position: absolute; opacity: 0; pointer-events: none; }
-.opts label:has(input:checked) { background: var(--lantern); border-color: var(--lantern); color: #fff; }
-.opts label:has(input:focus-visible) { outline: 2px solid var(--gold); }
 .field { display: grid; gap: 4px; font-size: 14px; }
 .field input, .field select { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff; }
 .msg { border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
 .msg.err { background: #fde4df; color: #8f2214; }
-.msg.ok { background: #e3f1e5; color: #245232; }
 .msg.info { background: #efe6ff; color: #3d2f6b; }
 
 /* ---------- 抽屜、彈窗、遮罩 ---------- */
@@ -252,8 +240,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .log .good { color: var(--ok); font-weight: 700; }
 .log pre { white-space: pre-wrap; word-break: break-all; background: #fbf6ea; padding: 8px; border-radius: 6px; margin: 4px 0; }
 
-/* 頁面內的文字按鈕、需要再按一次確認的按鈕 */
-.link-btn { border: 0; background: none; padding: 0; color: var(--gold); text-decoration: underline; font-size: inherit; }
+/* 需要再按一次確認的按鈕 */
 .small-btn.confirm { background: var(--lantern); border-color: var(--lantern); color: #fff; }
 .pill:hover { background: rgba(242, 182, 50, .15); }
 /* 焦點框：米色紙面上用深紅，夜空（頂部、舞台）上用金色，兩邊都看得清楚 */

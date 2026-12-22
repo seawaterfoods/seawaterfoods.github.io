@@ -15,6 +15,8 @@
 | `projects/meal-draw/explain/*.md` | 抽抽樂每個功能的實作說明（只有中文） | 網站訪客 |
 | `ai/ai.md` | 網站上的〈AI 應用開發〉頁 | 網站訪客 |
 | `blog/posts/build-seawaterfoods.md` | 重建過程的日誌 | 網站訪客 |
+| `blog/posts/meal-draw-spring-boot.md` | 日誌〈用 Spring Boot 做吃什麼抽抽樂〉（Java 版） | 網站訪客 |
+| `blog/posts/meal-draw-browser.md` | 日誌〈把抽抽樂從 Spring Boot 搬進瀏覽器〉（部落格版） | 網站訪客 |
 
 ## 目錄結構
 

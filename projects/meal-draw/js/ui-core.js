@@ -26,12 +26,8 @@ var UI = (function () {
 
   // ---------- 事件匯流排 ----------
   function on(evt, fn) { (bus[evt] = bus[evt] || []).push(fn); }
-  /** 回傳處理這個事件的函式數量，0 代表沒有人接（例如功能還沒做） */
-  function emit(evt, data) {
-    var list = bus[evt] || [];
-    list.forEach(function (fn) { fn(data); });
-    return list.length;
-  }
+  /** 目前只有示範時鐘用：clock:changed（撥了時鐘）、clock:tick（每 30 秒），「今天抽過的籤」接收 */
+  function emit(evt, data) { (bus[evt] || []).forEach(function (fn) { fn(data); }); }
 
   // ---------- 說明按鈕 ----------
   function help(topic, title) {
@@ -103,18 +99,6 @@ var UI = (function () {
     if (back && back !== document.body && document.contains(back) && back.offsetParent !== null) back.focus({ preventScroll: true });
   }
 
-  /** 送出按鈕：處理中停用並換字，結束後還原 */
-  function busy(btn, promise, loadingText) {
-    var html = btn.innerHTML;   // 還原時保留按鈕裡的結構（例如按鈕裡的圖示）
-    btn.disabled = true;
-    btn.textContent = loadingText || '處理中…';
-    return promise.then(function (r) {
-      btn.disabled = false; btn.innerHTML = html; return r;
-    }, function (e) {
-      btn.disabled = false; btn.innerHTML = html; throw e;
-    });
-  }
-
   function errorHtml(e) { return '<div class="msg err" role="alert">' + esc(e && e.message ? e.message : e) + '</div>'; }
 
   // Esc 關最上層；Tab 不會跑到被遮住的頁面上
@@ -139,6 +123,6 @@ var UI = (function () {
   return {
     $: $, esc: esc, toast: toast, on: on, emit: emit, help: help,
     drawer: drawer, drawerIs: drawerIs, modal: modal, closeLayer: closeLayer, closeAll: closeAll,
-    busy: busy, errorHtml: errorHtml, state: state
+    errorHtml: errorHtml, state: state
   };
 })();

@@ -32,7 +32,6 @@ var Draw = (function () {
       c.classList.toggle('on', on);
       c.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    UI.emit('place:changed', mode);
   }
 
   function geoMessage(e) {
@@ -276,7 +275,6 @@ var Draw = (function () {
   }
 
   var KIND_LABEL = { RESTAURANT: '餐廳', CONVENIENCE: '超商', FALLBACK: '保底' };
-  var KIND_CLASS = { RESTAURANT: 'ACCEPTED', CONVENIENCE: 'DRAWN', FALLBACK: 'SKIPPED' };
   function own(map, k, fallback) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : fallback; }
 
   function hhmm(ms) {
@@ -299,8 +297,10 @@ var Draw = (function () {
       '<h3>🎋 今天抽過的籤 <span class="muted" style="font-size:13px;font-weight:400">' + esc(ymd) + '</span></h3>' +
       (list.length ?
         '<ul class="history">' + list.map(function (e) {
+          // sessionStorage 可能被改過：kind 在 KIND_LABEL 裡才拿來當 class（meal.css 的 .status.RESTAURANT 等）
+          var label = own(KIND_LABEL, e.kind, null);
           return '<li><time>' + hhmm(e.at) + '</time><span><b>' + esc(e.title) + '</b><br><span class="muted">' + esc(e.sub) +
-            '</span></span><span class="status ' + own(KIND_CLASS, e.kind, '') + '">' + esc(own(KIND_LABEL, e.kind, '其他')) + '</span></li>';
+            '</span></span><span class="status ' + (label ? e.kind : '') + '">' + esc(label || '其他') + '</span></li>';
         }).join('') + '</ul>' +
         '<p style="margin-top:10px">只存在這個分頁的 sessionStorage，關掉分頁就沒了，後端不建任何紀錄。 ' +
         '<button type="button" class="small-btn" id="todayClear">清掉</button></p>'

@@ -112,7 +112,7 @@ var MealEngine = function (random) {
 
 /**
  * 結果的識別字：餐廳是「店家編號:菜色編號」，超商組合是「店家編號:品類編號由小到大」，保底組合的店家編號是 FALLBACK。
- * Java 版拿它判斷「近期不重複」；遊客模式不存紀錄，前端「今天抽過的籤」可以用它辨認同一支籤。
+ * Java 版拿它判斷「近期不重複」。遊客模式不存紀錄，用不到；保留以對照 Java 的 resultKey 格式（測試會驗證）。
  *
  * Java 對照：RestaurantPick.resultKey()、ConveniencePick.comboKey()、FallbackPick.resultKey()。
  */
