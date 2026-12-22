@@ -60,18 +60,28 @@ var DemoBackend = (function () {
     return isFinite(n) ? n : 0;
   }
   function now() { return new Date(Date.now() + clockOffset()); }
+  /** 設定示範時鐘：傳 0 回到現在 */
+  function setClockOffset(ms) {
+    if (!ms) localStorage.removeItem(CLOCK_KEY);
+    else localStorage.setItem(CLOCK_KEY, String(Math.round(ms)));
+  }
 
-  /** 計數器（遊客頻率限制），只放記憶體；重新整理頁面就歸零 */
+  /**
+   * 計數器（遊客頻率限制），只放記憶體；重新整理頁面就歸零。
+   * 視窗用 deps.now 的時間（含示範時鐘偏移）判斷，和核心看到的時間一致。
+   * 示範時鐘往回撥時，現在會早於視窗開始，這個視窗也當作過期，免得被一個「未來的視窗」卡住。
+   */
   var counters = {};
+  function live(c, t) { return c && c.start <= t && t < c.until; }
   var counter = {
     get: function (key) {
       var c = counters[key];
-      return c && c.until > now().getTime() ? c.count : 0;
+      return live(c, now().getTime()) ? c.count : 0;
     },
     incr: function (key, ttlSec) {
       var t = now().getTime();
       var c = counters[key];
-      if (!c || c.until <= t) c = counters[key] = { count: 0, until: t + ttlSec * 1000 };
+      if (!live(c, t)) c = counters[key] = { count: 0, start: t, until: t + ttlSec * 1000 };
       return ++c.count;
     }
   };
@@ -79,6 +89,9 @@ var DemoBackend = (function () {
   var service = null;
 
   function create() {
+    // 早期有登入功能時留下的 key，部落格版已經用不到
+    localStorage.removeItem('meal_token');
+    localStorage.removeItem('meal_demo_secret');
     var repo = LocalStorageRepo();
     service = createMealService({
       repo: repo,
@@ -104,6 +117,7 @@ var DemoBackend = (function () {
     service: function () { return service || create(); },
     now: now,
     clockOffset: clockOffset,
+    setClockOffset: setClockOffset,
     CLOCK_KEY: CLOCK_KEY,
     DB_KEY: DB_KEY
   };

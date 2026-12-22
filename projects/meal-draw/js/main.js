@@ -1,27 +1,12 @@
 /**
  * 進入點：綁定共用按鈕、初始化各模組、讀取 demoInfo、處理 ?help= 與 ?guide=1。
  *
- * 各功能模組（遊客抽選、示範時鐘……）用 UI.on('draw') 之類的事件接上，
+ * 各功能模組（ui-log、ui-draw、ui-clock）自己綁定按鈕，
  * main.js 只負責把它們依序 init，不直接呼叫功能本身。
  */
 (function () {
   'use strict';
   var $ = UI.$;
-
-  // ---------- 位置選擇（實際取得位置在抽選功能裡處理） ----------
-  function setPlace(mode) {
-    UI.state.place = mode;
-    document.querySelectorAll('#places .chip').forEach(function (c) {
-      var on = c.getAttribute('data-place') === mode;
-      c.classList.toggle('on', on);
-      c.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    UI.emit('place:changed', mode);
-  }
-
-  function draw() {
-    if (!UI.emit('draw', { place: UI.state.place })) UI.toast('抽選功能還在路上');
-  }
 
   // ---------- 重置示範資料：按兩次才執行，避免誤觸 ----------
   function resetDemo(btn) {
@@ -45,19 +30,13 @@
     $('guideBtn').addEventListener('click', Help.guide);
     $('overlay').addEventListener('click', UI.closeAll);
     $('drawerClose').addEventListener('click', UI.closeAll);
-    $('drawBtn').addEventListener('click', draw);
-    $('tube').addEventListener('click', draw);
-    $('places').addEventListener('click', function (e) {
-      var c = e.target.closest('[data-place]');
-      if (c) setPlace(c.getAttribute('data-place'));
-    });
     $('resetBtn').addEventListener('click', function () { resetDemo(this); });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     bind();
     // 一個模組初始化失敗不能拖垮其他模組
-    [window.Log].forEach(function (m) {
+    [window.Log, window.Draw, window.Clock].forEach(function (m) {
       if (!m || !m.init) return;
       try { m.init(); } catch (e) { console.error('[init]', e); }
     });

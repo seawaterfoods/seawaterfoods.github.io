@@ -70,7 +70,7 @@ function ready(slots) {
 }
 ```
 
-**遊客抽店**：先篩出能抽的店，再平均抽一家。示範資料裡 R016～R018 三家餐廳刻意沒有菜單，就是在這一步被排除的：
+**遊客抽店**：先篩出能抽的店，再平均抽一家。示範資料裡 R016～R018 三家餐廳刻意沒有菜單，也沒有餐廳資料列。R016 與 R018 在 1500 公尺內，因為 `restaurantsByRef[p.ref]` 查不到，在這一步被排除；R017 離示範廣場約 2 公里，呼叫端用 `ctx.places.nearby()` 取附近的店時就不在清單裡：
 
 ```js
 // projects/meal-draw/backend/core/engine.js（節錄）
@@ -119,7 +119,7 @@ function drawFallbackUniform(convenienceItems) {
 
 **結果識別字** `MealEngine.resultKey(result)`：餐廳是 `R001:3`，超商組合是 `C001:2,8,13`（品類編號由小到大），保底組合的店家編號是 `FALLBACK`。Java 版用它做「近期不重複」，遊客模式不存紀錄，留著給前端辨認同一支籤。
 
-**測試**（`tools/tests-meal/03-engine.test.mjs`）用固定種子的 `seeded()` 和自己組的小資料驗證規則：公休日、關門前 30 分鐘、跨午夜、沒有菜單的店、超商缺一格、保底類別不含超商、`random()` 回 0 時抽到第一個。另外拿示範資料抽多次，檢查每家能抽的店被抽到的次數落在期望值上下 25% 以內，以及同一個種子抽出同一串結果。
+**測試**（`tools/tests-meal/03-engine.test.mjs`）用固定種子的 `seeded()` 和自己組的小資料驗證規則：公休日、關門前 30 分鐘、跨午夜、沒有菜單的店、超商缺一格、保底類別不含超商、`random()` 回 0 時抽到第一個。另外注入一個會計數的假亂數，確認呼叫次數：餐廳 2 次，超商 4 次，保底組合齊全 4 次，缺一格只抽類別 1 次。另外拿示範資料抽多次，檢查每家能抽的店被抽到的次數落在期望值上下 25% 以內，以及同一個種子抽出同一串結果。
 
 ## Java 對照
 
@@ -289,7 +289,7 @@ void guestUniform_skipsClosedAndMenuless() {
 | `MealPlaces.isOpenAt(p.hours, now)` | `p.hours().isOpenAt(now)` | 營業時間，含跨午夜與關門前 30 分鐘 |
 | `MealPlaces.meters()` | `Distance.meters()` | haversine 距離，四捨五入成公尺 |
 | `MealEngine.resultKey()` | `DrawResult.resultKey()`、`comboKey()` | 結果識別字 |
-| 沒搬 | `drawStore`、`weightedPick`、`findCombo`、`drawFallback` | 會員用的加權、預算、不吃的東西、近期不重複 |
+| 沒搬 | `drawStore`、`drawCategory`、`weightedPick`、`findCombo`、`drawFallback`、`hasDrawableStore`、`dishAllowed`、`portionWeight` 等會員用的方法 | 會員用的加權、份量偏好、預算、不吃的東西、近期不重複 |
 
 ## 面試重點
 

@@ -21,7 +21,10 @@ var Help = (function () {
     { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '先看這篇，掌握全貌' },
     { id: 'help', group: '基礎架構', title: '「？」說明系統', hint: '右上角 📘 實作說明旁的 ?，或在網址加 ?help=demo-mode、?guide=1' },
     { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份核心換掉外部依賴', hint: '點右上角 DEMO 標籤，或 🛠 API 看每次請求' },
-    { id: 'draw-engine', group: '遊客抽選', title: '抽選引擎：平均抽店、抽菜、配超商組合', hint: '「搖一支籤」旁的 ?；規則的測試在 tools/tests-meal/03-engine.test.mjs，用 node tools/test-meal.mjs 執行' }
+    { id: 'guest', group: '遊客抽選', title: '遊客抽選 API 與頻率限制', hint: '「免登入」那行的 ?；選 📍 示範廣場連續搖籤，一分鐘內第 21 次會看到 429' },
+    { id: 'draw-engine', group: '遊客抽選', title: '抽選引擎：平均抽店、抽菜、配超商組合', hint: '「搖一支籤」旁的 ?；選 📍 示範廣場多抽幾次，餐廳與超商都會出現，籤紙上有距離與營業到幾點' },
+    { id: 'fallback', group: '遊客抽選', title: '保底結果：沒位置或附近沒店', hint: '位置選項旁的 ?；選 🚫 不給位置再搖一支籤，或選 🧭 用我的位置（附近沒有虛構店家）' },
+    { id: 'demo-clock', group: '示範工具', title: '示範時鐘：把後端的時間撥到別的時候', hint: '右上角 🕒 示範時鐘，選「凌晨 3:00」再抽，只會抽到 24 小時超商' }
   ];
 
   var cache = {};

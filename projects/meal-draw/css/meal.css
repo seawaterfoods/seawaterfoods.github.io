@@ -99,6 +99,8 @@ a { color: var(--lantern-2); }
 .places { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .chip { border: 1px solid rgba(255, 255, 255, .35); background: transparent; color: #fff; border-radius: 99px; padding: 6px 14px; font-size: 14px; }
 .chip.on { background: var(--gold); border-color: var(--gold); color: var(--night); font-weight: 700; }
+.chip.busy { opacity: .6; cursor: progress; }
+.places .help { align-self: center; }
 .draw-btn { background: var(--lantern); color: #fff; border: 0; border-radius: 99px; padding: 14px 34px; font: 700 20px var(--title); letter-spacing: 2px;
   box-shadow: 0 6px 0 var(--lantern-2), 0 0 28px rgba(255, 110, 70, .45); transition: transform .1s; }
 .draw-btn:hover { transform: translateY(-1px); }
@@ -115,6 +117,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .slip { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow);
   padding: 26px 26px 22px 86px; margin: 4px 0 18px; animation: unroll .45s ease-out; }
 @keyframes unroll { from { opacity: 0; transform: translateY(-14px) scaleY(.92); } to { opacity: 1; transform: none; } }
+.slip:focus { outline: none; }
 .slip::before { /* 籤紙上緣的紅邊 */ content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--lantern); border-radius: 6px 6px 0 0; }
 .slip .seal { position: absolute; left: 22px; top: 26px; writing-mode: vertical-rl; border: 2px solid var(--lantern); color: var(--lantern);
   font: 700 18px/1 var(--title); padding: 8px 5px; border-radius: 4px; letter-spacing: 3px; transform: rotate(-4deg); background: rgba(216, 65, 47, .05); }

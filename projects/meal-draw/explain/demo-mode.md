@@ -56,7 +56,7 @@ service = createMealService({
 if (repo.isEmpty()) service.seed();
 ```
 
-**時間一律經過 `deps.now`**：核心的功能程式一律經 `ctx.now()`、`ctx.random()` 取得時間與亂數，這兩個再去呼叫注入的 `deps.now`、`deps.random`；只有沒注入時，`service.js` 才退回系統時間（`new Date()`）與 `Math.random()`。日期界線用台北時間計（`MealPlaces.taipei()`）。Demo 版的 `now` 是現在時間加上 localStorage 的 `meal_clock_offset`，之後的示範時鐘就靠這個把時間撥到晚上或隔天，示範營業時間與跨午夜的店。
+**時間一律經過 `deps.now`**：核心的功能程式一律經 `ctx.now()`、`ctx.random()` 取得時間與亂數，這兩個再去呼叫注入的 `deps.now`、`deps.random`；只有沒注入時，`service.js` 才退回系統時間（`new Date()`）與 `Math.random()`。日期界線用台北時間計（`MealPlaces.taipei()`）。Demo 版的 `now` 是現在時間加上 localStorage 的 `meal_clock_offset`，右上角 🕒 示範時鐘就靠這個把時間撥到晚上或隔天，示範營業時間與跨午夜的店（見「示範時鐘」那篇）。
 
 **資料表欄位都是純值**：集合存成 `'BEEF,PORK'`，Map 存 JSON 字串，時間存毫秒數字，日期存 `'YYYY-MM-DD'`。讀回時一律經 `Number()`、`ctx.bool()`、`ctx.list()` 轉換，所以同一份核心之後放到 Google Sheets 這種「全部變字串」的儲存也能用。
 

@@ -12,7 +12,7 @@ flowchart LR
   API --> S["service.handle(req)<br/>backend/core/service.js"]
   S --> I["info：示範地點、代碼表"]
   S --> C["catalog：餐廳、菜單、超商品類"]
-  S --> G["之後的模組：遊客抽選"]
+  S --> G["guest：遊客抽選"]
   C --> R["deps.repo<br/>localStorage"]
   G --> P["ctx.places<br/>虛構店家來源"]
   G --> C

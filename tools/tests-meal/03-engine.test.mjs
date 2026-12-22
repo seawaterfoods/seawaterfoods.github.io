@@ -150,6 +150,19 @@ export default (test, { createTestService, assert, at, seeded }) => {
     const counting = () => { calls.push(1); return 0.5; };
     f.draw(undefined, f.engine(counting));
     assert.equal(calls.length, 2, '餐廳：抽店一次、抽菜一次');
+
+    const c = fixture();
+    c.store('C1');
+    c.standardItems();
+    calls.length = 0;
+    c.draw(undefined, c.engine(counting));
+    assert.equal(calls.length, 4, '超商：抽店一次，主食、配菜、飲料各一次');
+    calls.length = 0;
+    c.engine(counting).drawFallbackUniform(c.convenience);
+    assert.equal(calls.length, 4, '保底組合齊全：三格各一次，再抽類別一次');
+    calls.length = 0;
+    c.engine(counting).drawFallbackUniform(c.convenience.filter(x => x.slot !== 'DRINK'));
+    assert.equal(calls.length, 1, '保底缺一格：只抽類別一次');
   });
 
   test('engine：保底組合三格各一、類別不含超商；湊不出組合時只給類別（drawCategory_*、fallback_tooStrict_*）', () => {
@@ -181,9 +194,14 @@ export default (test, { createTestService, assert, at, seeded }) => {
     assert.equal(key({ category: 'RICE', items: [{ id: '10' }, { id: '2' }, { id: 5 }] }), 'FALLBACK:2,5,10');
   });
 
-  test('engine（示範資料）：R016～R018 沒有菜單，永遠抽不到；停用飲料格後超商也抽不到', () => {
+  // R016、R018 在範圍內但沒有餐廳資料列（restaurantsByRef 查不到）；R017 約 2 公里，在 nearby() 就被排除
+  test('engine（示範資料）：R016、R018 沒有餐廳資料、R017 在 1500 公尺外，都抽不到；停用飲料格後超商也抽不到', () => {
     const d = demo();
     const engine = d.engine();
+    const near = d.input();
+    const nearRefs = near.places.map(p => p.ref);
+    assert.ok(nearRefs.includes('R016') && nearRefs.includes('R018') && !nearRefs.includes('R017'), nearRefs.join(','));
+    assert.ok(!near.restaurantsByRef.R016 && !near.restaurantsByRef.R018, '沒有餐廳資料列');
     const refs = new Set();
     for (let i = 0; i < 500; i++) refs.add(d.draw(engine).place.ref);
     for (const r of ['R016', 'R017', 'R018']) assert.ok(!refs.has(r), r);
