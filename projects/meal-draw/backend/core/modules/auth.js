@@ -18,15 +18,13 @@ MealModules.push(function (ctx) {
     return ShopCrypto.safeEqual(hashPassword(password, salt, iterations), String(stored));
   }
 
-  // 帳號不存在時拿來比對的雜湊（第一次用到才算，啟動不用多花時間）
-  var dummy = null;
-  function dummyHash() {
-    if (!dummy) {
-      var salt = 'not-a-real-salt';
-      dummy = { salt: salt, hash: hashPassword('not-a-real-password', salt) };
-    }
-    return dummy;
-  }
+  // 帳號不存在時拿來比對的雜湊：直接寫成常數，不用先算。
+  // matches() 只會呼叫一次 hashPassword，所以帳號存在或不存在都只跑一次 PBKDF2。
+  // （GAS 每次執行都會重建全域，若改成「第一次用到才算」，第一次查無帳號會跑兩次，防護就失效了）
+  var DUMMY = {
+    salt: 'not-a-real-salt',
+    hash: 'pbkdf2$' + ctx.config.pbkdf2Iterations + '$' + new Array(65).join('0')
+  };
 
   function nowSec() { return Math.floor(ctx.nowMs() / 1000); }
 
@@ -62,8 +60,7 @@ MealModules.push(function (ctx) {
     var password = String(req.password == null ? '' : req.password);
     if (!username || !password) throw ctx.bad('請輸入帳號與密碼');
     var found = ctx.find('users', 'username', username);
-    var d = dummyHash();
-    var ok = matches(password, found ? found.pass_salt : d.salt, found ? found.pass_hash : d.hash);
+    var ok = matches(password, found ? found.pass_salt : DUMMY.salt, found ? found.pass_hash : DUMMY.hash);
     if (!found || !ok) throw ctx.error('INVALID_CREDENTIALS', '帳號或密碼錯誤');
     return { token: issue(found), role: found.role, username: found.username, expiresIn: ctx.config.tokenTtlSec };
   });

@@ -30,6 +30,17 @@ export default (test, { createTestService, assert, at }) => {
     assert.equal(P.closesAt(always, at('2026-12-22 03:00')), null);
   });
 
+  test('place：營業時間格式不對、公休日拼錯都丟錯', () => {
+    const { ctx } = createTestService();
+    const P = ctx.MealPlaces;
+    for (const bad of ['9:00-21:00', '11:00-9:00', '11:0-21:00', '24:00-02:00', '11:00-21:60', '11:00', '11:00-21:00-23:00']) {
+      assert.throws(() => P.parseHours(bad, []), /營業時間格式/, bad);
+    }
+    assert.throws(() => P.parseHours('11:00-21:00', ['MON']), /公休日/);
+    assert.throws(() => P.parseHours('11:00-21:00', ['monday']), /公休日/);
+    assert.doesNotThrow(() => P.parseHours('09:00-21:00', ['MONDAY', 'SUNDAY']));
+  });
+
   test('place：台北時間的日期界線', () => {
     const { ctx } = createTestService();
     const t = ctx.MealPlaces.taipei(at('2026-12-22 00:10'));
@@ -39,10 +50,12 @@ export default (test, { createTestService, assert, at }) => {
   });
 
   test('place：haversine 距離與範圍內的店', () => {
-    const { service } = createTestService();
+    const { service, ctx } = createTestService();
     const near = [...service.places.nearby(25.033, 121.5654, 800).map(p => p.ref)];
     assert.ok(near.includes('C001'));
-    assert.ok(!near.includes('R014'), '拉麵橫丁在 2.7 公里外');
+    const r014 = service.places.byRef('R014');
+    assert.equal(ctx.MealPlaces.meters(25.033, 121.5654, r014.lat, r014.lng), 2900);
+    assert.ok(!near.includes('R014'), '拉麵橫丁在 2.9 公里外');
     assert.deepEqual(near, [...near].sort(), '依編號排序，結果可重現');
   });
 

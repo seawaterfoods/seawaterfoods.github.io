@@ -68,7 +68,11 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     bind();
-    [window.Auth, window.Log].forEach(function (m) { if (m && m.init) m.init(); });
+    // 一個模組初始化失敗不能拖垮其他模組
+    [window.Auth, window.Log].forEach(function (m) {
+      if (!m || !m.init) return;
+      try { m.init(); } catch (e) { console.error('[init]', e); }
+    });
     renderWho();
 
     Api.call('demoInfo').then(function (info) {

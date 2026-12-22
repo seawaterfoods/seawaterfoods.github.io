@@ -60,24 +60,32 @@ ctx.setAuthenticator(function (token, required) {
 
 **登入時間差**：帳號不存在時也拿一組假雜湊比對一次。如果直接回錯誤，「帳號不存在」會比「密碼錯」快很多，從回應快慢就能猜出哪些帳號存在。錯誤訊息也不分兩種情況。
 
+假雜湊直接寫成常數，不在第一次用到時才算。GAS 每次執行都會重建全域變數，如果是「第一次用到才算」，每次執行裡第一個查無帳號的登入都要跑兩次 PBKDF2（一次算假雜湊、一次比對），時間差又出現了。`matches()` 只會對輸入的密碼算一次雜湊，假雜湊的內容是什麼都無所謂，只要格式對、迭代次數一樣。
+
 ```js
+var DUMMY = {
+  salt: 'not-a-real-salt',
+  hash: 'pbkdf2$' + ctx.config.pbkdf2Iterations + '$' + new Array(65).join('0')
+};
+
 ctx.route('login', 'public', function (req) {
   var username = String(req.username == null ? '' : req.username).trim();
   var password = String(req.password == null ? '' : req.password);
   if (!username || !password) throw ctx.bad('請輸入帳號與密碼');
   var found = ctx.find('users', 'username', username);
-  var d = dummyHash();
-  var ok = matches(password, found ? found.pass_salt : d.salt, found ? found.pass_hash : d.hash);
+  var ok = matches(password, found ? found.pass_salt : DUMMY.salt, found ? found.pass_hash : DUMMY.hash);
   if (!found || !ok) throw ctx.error('INVALID_CREDENTIALS', '帳號或密碼錯誤');
   return { token: issue(found), role: found.role, username: found.username, expiresIn: ctx.config.tokenTtlSec };
 });
 ```
 
-測試 `tools/tests-meal/01-auth.test.mjs` 數密碼雜湊被呼叫的次數：帳號存在但密碼錯、帳號不存在，兩種都是一次。
+測試 `tools/tests-meal/01-auth.test.mjs` 數密碼雜湊被呼叫的次數：在剛建立的 service 上，第一次登入就用不存在的帳號，接著再試帳號存在但密碼錯，兩種都只算一次。
+
+帳號會先 `trim()` 去掉前後空白，`' user1 '` 也能登入。meal-draw 的 `LoginRequest` 只用 `@NotBlank` 檢查，不會去掉空白，前後有空白就找不到帳號。
 
 **密碼雜湊**：用 `ShopCrypto` 的 PBKDF2（每個帳號一組隨機 salt）。meal-draw 用 BCrypt，這裡沿用海味鮮市已經寫好、能在瀏覽器與 GAS 執行的實作。
 
-**前端**（`js/ui-auth.js`）：token 存在 localStorage 的 `meal_token`。頁面只用 `ShopJwt.decode` 解碼來顯示帳號與到期時間，不驗簽，權限判斷全部在後端。收到 `UNAUTHENTICATED` 時自動清掉 token 並提示重新登入。
+**前端**（`js/ui-auth.js`）：token 存在 localStorage 的 `meal_token`。頁面只用 `ShopJwt.decode` 解碼來顯示帳號與到期時間，不驗簽，權限判斷全部在後端。開頁時解不開、或 payload 沒有數字 `exp` 的 token 直接清掉，不讓壞掉的 token 讓頁面初始化出錯。收到 `UNAUTHENTICATED` 時自動清掉 token 並提示重新登入。
 
 ## Java 對照
 
@@ -159,7 +167,8 @@ public LoginResponse login(@Valid @RequestBody LoginRequest req) {
 | handler 的 `user` | `CurrentUser`（`@AuthenticationPrincipal`） | `{id, username, role}` |
 | body 的 `token` 欄位 | `Authorization: Bearer` header | 這裡沒有 HTTP，放在 body |
 | PBKDF2（`ShopCrypto`） | `BCryptPasswordEncoder` | 慢雜湊加 salt |
-| `dummyHash()` | `dummyHash` 欄位 | 防止從時間差猜帳號 |
+| 常數 `DUMMY` | `dummyHash` 欄位 | 防止從時間差猜帳號 |
+| 帳號 `trim()` 後再找 | `@NotBlank`，不去空白 | 本站前後空白不影響登入 |
 | `meal_demo_secret` | `APP_JWT_SECRET` 或隨機金鑰 | 簽章金鑰 |
 | payload 多一個 `jti` | 沒有 `jti` | 這裡沿用海味鮮市的格式 |
 

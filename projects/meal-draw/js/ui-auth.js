@@ -9,8 +9,11 @@ var Auth = (function () {
 
   function token() { return Api.token(); }
 
+  /** 解不開、或 payload 沒有數字 exp 的 token（例如被手動改壞）一律當作沒有 */
   function decoded() {
-    try { return ShopJwt.decode(token()); } catch (e) { return null; }
+    var d;
+    try { d = ShopJwt.decode(token()); } catch (e) { return null; }
+    return d && d.payload && typeof d.payload.exp === 'number' ? d : null;
   }
 
   /** 後端的時間含示範時鐘偏移，到期判斷也要用同一個時間 */
@@ -110,7 +113,7 @@ var Auth = (function () {
   function init() {
     // 啟動時以 token 還原登入狀態，再向後端確認仍然有效
     var d = decoded();
-    if (d && d.payload.exp * 1000 > nowMs()) {
+    if (d && d.payload && typeof d.payload.exp === 'number' && d.payload.exp * 1000 > nowMs()) {
       UI.state.user = userFrom(d);
       Api.call('me').then(function (r) {
         UI.state.user = { id: r.user.id, username: r.user.username, role: r.user.role };

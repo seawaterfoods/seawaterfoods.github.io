@@ -36,18 +36,21 @@ var MealPlaces = (function () {
   }
 
   function toMinutes(hhmm) {
-    var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim());
+    var m = /^(\d{2}):(\d{2})$/.exec(String(hhmm).trim());
     if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error('營業時間格式應為 HH:mm-HH:mm 或 ALWAYS：' + hhmm);
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
-  /** 全部天數同一段時間，closedDays（MONDAY…SUNDAY）公休。 */
+  /** 全部天數同一段時間，closedDays（MONDAY…SUNDAY）公休；格式不對或公休日不在 DAYS 裡就丟錯。 */
   function parseHours(hours, closedDays) {
     if (String(hours).trim().toUpperCase() === 'ALWAYS') return { always: true, periods: {} };
     var parts = String(hours).split('-');
     if (parts.length !== 2) throw new Error('營業時間格式應為 HH:mm-HH:mm 或 ALWAYS：' + hours);
     var open = toMinutes(parts[0]), close = toMinutes(parts[1]);
     if (close <= open) close += DAY_MIN;            // 隔天關門
+    (closedDays || []).forEach(function (day) {
+      if (DAYS.indexOf(day) < 0) throw new Error('公休日應為 MONDAY～SUNDAY：' + day);
+    });
     var periods = {};
     DAYS.forEach(function (day, i) {
       if ((closedDays || []).indexOf(day) < 0) periods[i] = { open: open, close: close };
