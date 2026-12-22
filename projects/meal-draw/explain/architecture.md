@@ -2,7 +2,7 @@
 
 吃什麼抽抽樂原本是一個 Spring Boot 專案（meal-draw：Java 25、Spring Boot 4.2、H2）。這個部落格版把它的遊客抽選規則改寫成一份不依賴任何平台的 JavaScript 核心，直接在你的瀏覽器裡執行。架構照抄同站的海味鮮市：所有 API 走同一個入口 `service.handle(req)`，用 `action` 欄位決定要做什麼，外部能力（資料存取、時間、亂數、計數器）全部由 `deps` 注入。
 
-部落格版只有遊客模式，不用登入，打開頁面就能抽。Java 版的會員功能（登入、問卷、每日上限、歷史紀錄、管理頁）沒有搬過來。
+部落格版只有遊客模式，不用登入，打開頁面就能抽。Java 版的會員功能（登入、問卷、每日上限、歷史紀錄、管理頁）沒有搬過來，清單與理由在「Java 版才有的功能」那篇。
 
 ## 流程
 
@@ -47,10 +47,10 @@ projects/meal-draw/
 ├─ index.html、css/meal.css、js/     前端
 ├─ explain/*.md                      你正在看的說明
 └─ backend/core/                     後端核心：不呼叫任何瀏覽器、GAS 或 Node 的 API
-    ├─ enums.js    類別、標籤、份量、交通方式等代碼表
+    ├─ enums.js    類別、超商格子、菜色來源提醒、遊客搜尋半徑
     ├─ seed.js     虛構的店家來源、餐廳菜單、超商品類
     ├─ place.js    店家來源、營業時間、距離、台北時間
-    ├─ schema.js   資料表欄位與主鍵（只有 restaurants、menu_items、convenience_items）
+    ├─ schema.js   資料表欄位（只有 restaurants、menu_items、convenience_items）
     ├─ engine.js   抽選引擎：純邏輯，平均抽店、抽菜、配超商組合與保底
     ├─ service.js  單一入口 + 路由 + 統一錯誤格式
     └─ modules/    各功能（相當於 Controller + Service）
@@ -59,19 +59,22 @@ projects/meal-draw/
 **路由註冊**：每個模組用 `ctx.route(action, 'public', handler)` 宣告。部落格版沒有登入，第二個參數只能是 `public`，填別的值在建立 service 時就丟錯。留著這個參數，是為了讓每個路由一眼看得出是公開的，對應 Java 版 `SecurityConfig` 的 `permitAll()`。
 
 ```js
-// backend/core/modules/info.js（節錄）
+// projects/meal-draw/backend/core/modules/info.js（節錄）
 MealModules.push(function (ctx) {
   ctx.route('demoInfo', 'public', function () {
     return {
       location: MealSeed.location,
-      enums: { /* 類別、標籤、半徑等代碼表 */ }
+      enums: {
+        categories: MealEnums.CATEGORIES, slots: MealEnums.SLOTS, labels: MealEnums.label,
+        defaultRadius: MealEnums.DEFAULT_RADIUS
+      }
     };
   });
 });
 ```
 
 ```js
-// backend/core/service.js（節錄）
+// projects/meal-draw/backend/core/service.js（節錄）
 route: function (action, access, handler) {
   if (access !== 'public') throw new Error('部落格版只有公開的 action：' + action);
   if (routes[action]) throw new Error('重複註冊 action：' + action);
@@ -82,7 +85,7 @@ route: function (action, access, handler) {
 **單一入口**：查路由、統一錯誤格式。業務錯誤回明確代碼；沒預期到的例外只回「系統忙碌中」，細節交給 `deps.logError`。請求裡可能有使用者的座標，所以錯誤紀錄只記 `action`。
 
 ```js
-// backend/core/service.js（節錄）
+// projects/meal-draw/backend/core/service.js（節錄）
 function handle(req, meta) {
   req = req || {};
   meta = meta || {};
@@ -197,8 +200,8 @@ public interface PlaceSource {
 ## 面試重點
 
 - **為什麼能搬進瀏覽器？** meal-draw 本來就把時間（`Clock`）、亂數（`Random`）、店家來源（`PlaceSource`）做成可注入的依賴，抽選引擎也是不碰資料庫的純邏輯。搬過來時只要把這些依賴換成 `deps`，規則本身照著翻。
-- **單一入口和 RESTful 的取捨**：這裡沒有 HTTP 伺服器，用 `action` 分派比較直接，接近 JSON-RPC。真正的後端（meal-draw）用 REST 路徑，權限可以直接寫在路徑規則上，Swagger 也比較好讀。
+- **單一入口和 RESTful 的取捨**：這裡沒有 HTTP 伺服器，用 `action` 分派比較直接，接近 JSON-RPC。Java 版（meal-draw）用 REST 路徑，權限可以直接寫在路徑規則上，Swagger 也比較好讀。
 - **錯誤處理原則**：可預期的錯誤（輸入不合法、請求太頻繁）回明確代碼，前端依代碼顯示提示；沒預期到的例外只回固定訊息，細節記在 log，不把堆疊或內部路由回給前端。
-- **資料最小化**：店名與座標不存，遊客抽選不建紀錄，使用者的位置只在請求中使用，連錯誤紀錄都不寫。被問到「怎麼保護使用者位置」時，最有說服力的答案是根本沒存。
+- **資料最小化**：店名與座標不存，遊客抽選不建紀錄，使用者的位置只在請求中使用，錯誤紀錄也只記 `action`。資料表裡沒有任何一欄放使用者的位置，`localStorage` 的 `meal_demo_db` 打開來看只有餐廳、菜單、超商品類三張表。其他防護見「資安取捨」那篇。
 - **為什麼部落格版拿掉登入？** 後端就在訪客自己的瀏覽器裡，帳號、密碼雜湊和簽章金鑰都看得到也改得動，登入在這裡保護不了什麼，只會多一道操作。Java 版的 JWT 登入與會員功能還在原本的專案裡。
 - **可追問**：「為什麼 core 要寫成 ES5 全域變數？」這樣同一份檔案可以用 `<script>` 載入、用 `node:vm` 跑測試，之後也能原樣放上 Google Apps Script，不需要打包工具。

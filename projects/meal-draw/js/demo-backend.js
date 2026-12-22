@@ -4,7 +4,7 @@
  *   meal-draw（Spring Boot）            Demo（本檔）
  *   ─────────────────────────────────   ─────────────────────────────────
  *   JPA + H2                             LocalStorageRepo（localStorage）
- *   @Transactional + 列鎖                deps.lock 直接執行（瀏覽器單執行緒）
+ *   @Transactional(readOnly = true)      遊客抽選只讀資料表，不需要鎖
  *   Clock（Asia/Taipei）                 deps.now = 現在時間 + 示範時鐘偏移
  *   Random                               deps.random = Math.random
  *   GuestRateLimiter 的計數              deps.counter（記憶體）
@@ -100,7 +100,6 @@ var DemoBackend = (function () {
     var repo = LocalStorageRepo();
     service = createMealService({
       repo: repo,
-      lock: function (fn) { return fn(); },
       now: now,
       random: Math.random,
       counter: counter,

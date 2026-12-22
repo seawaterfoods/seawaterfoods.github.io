@@ -48,14 +48,14 @@ function setClockOffset(ms) {
 **輸入的是台北時間**（`js/ui-clock.js`，節錄）。`<input type="date">` 與 `<input type="time">` 的值接上 `+08:00` 再解析，不管你的電腦設在哪個時區，撥到的都是台北的那個時間：
 
 ```js
-function setTo(ymd, hm) {
+function setTo(ymd, hm, focus) {
   hm = String(hm || '').slice(0, 5);
   var ms = Date.parse(ymd + 'T' + hm + ':00+08:00');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hm) || isNaN(ms)) {
     UI.toast('日期或時間格式不對', 2600);
     return;
   }
-  apply(ms - Date.now());
+  apply(ms - Date.now(), focus);
 }
 ```
 

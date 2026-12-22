@@ -60,7 +60,7 @@ function parse(md) {
 ```js
 // projects/meal-draw/js/help.js（節錄）
 var TOPICS = [
-  { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '先看這篇，掌握全貌' },
+  { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '標題下面那段說明文字旁的 ?；先看這篇，再打開右上角 🛠 API 看 demoInfo 與 guestDraw 兩種請求' },
   // ……
 ];
 ```
@@ -149,4 +149,4 @@ Swagger UI 的路徑要對所有人開放，寫在 `SecurityConfig` 的 `permitA
 - **事件委派的好處**：抽屜、彈窗的內容會重畫，按鈕一直被換掉。把監聽放在 document 上，新產生的「？」不用重新綁定。
 - **Markdown 轉 HTML 的風險**：marked 不會過濾 HTML，所以只渲染自己儲存庫裡的 `explain/*.md`，不渲染使用者輸入。`?help=` 也只接受登記過的主題。使用者資料一律經 `UI.esc()` 跳脫後才放進畫面。
 - **延遲載入**：mermaid 檔案不小，第一次打開含圖的說明才載入，沒點「？」的人不用下載。
-- **可追問**：「為什麼不用 Swagger 就好？」Swagger 回答「怎麼呼叫」，回答不了「遊客頻率限制為什麼要排在驗證輸入之前」這種設計問題。兩種文件要一起有。
+- **可追問**：「為什麼不用 Swagger 就好？」Swagger 回答「怎麼呼叫」，回答不了「遊客頻率限制為什麼要排在驗證輸入之前」這種設計問題。meal-draw 也是兩種都有：Swagger UI 之外，另有 `docs/design/` 的設計文件。

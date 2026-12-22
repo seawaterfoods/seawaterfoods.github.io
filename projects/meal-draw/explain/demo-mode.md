@@ -1,6 +1,6 @@
 # Demo 模式：同一份核心換掉外部依賴
 
-這個頁面沒有後端伺服器。按下按鈕時，請求交給頁面裡的 `service.handle()`，資料存在你瀏覽器的 localStorage。跑的不是另外寫的假資料，而是 `backend/core/*.js` 這份核心，和 `node tools/test-meal.mjs` 測的是同一份，只是把資料存取、時間、亂數、計數器換成瀏覽器版本。
+這個頁面沒有後端伺服器。按下按鈕時，請求交給頁面裡的 `service.handle()`，資料存在你瀏覽器的 localStorage。執行的程式是 `backend/core/*.js`，和 `node tools/test-meal.mjs` 測的是同一份，只把資料存取、時間、亂數、計數器換成瀏覽器版本。
 
 部落格版只有遊客模式，沒有帳號也沒有登入，請求裡不帶任何身分資訊。右上角 🛠 API 可以看到每一次請求與回應的 JSON。
 
@@ -31,30 +31,36 @@ flowchart TB
 
 ## 本站實作
 
-**Repository 介面**：核心只用到這幾個方法，Demo 與測試各實作一份。
+**Repository 介面**：Demo（`js/demo-backend.js` 的 `LocalStorageRepo`）與測試（`tools/test-meal.mjs` 的 `memoryRepo`）各實作一份，方法相同：
 
-```js
-// 約定
-// list(table) → rows（回傳副本）
-// insert(table, row)
-// update(table, keyField, id, patch) → row | null
-// remove(table, keyField, id)
-// reset({ table: rows })
 ```
+list(table) → rows（回傳副本）
+insert(table, row)
+update(table, keyField, id, patch) → row | null
+remove(table, keyField, id)
+reset({ table: rows })
+```
+
+遊客模式只讀資料表，核心只呼叫 `list` 與 `reset`（`service.seed()` 寫入示範資料時）。`insert`、`update`、`remove` 是保留的，沿用海味鮮市的介面：測試用 `update` 直接改資料列，例如把飲料格的品類全部停用，驗證保底只給類別；Demo 裡沒有任何程式呼叫它們。
 
 **組裝 deps**（`js/demo-backend.js`，節錄）：
 
 ```js
+var repo = LocalStorageRepo();
 service = createMealService({
-  repo: repo,                              // LocalStorageRepo，key：meal_demo_db
-  lock: function (fn) { return fn(); },    // 瀏覽器單執行緒，直接執行
-  now: now,                                // 現在時間 + meal_clock_offset
+  repo: repo,
+  now: now,
   random: Math.random,
-  counter: counter,                        // 遊客頻率限制，只放記憶體
+  counter: counter,
   logError: function (e) { console.error('[demo backend]', e); }
 });
 if (repo.isEmpty()) service.seed();
 ```
+
+- `repo`：`LocalStorageRepo`，整個資料庫存在 localStorage 的 `meal_demo_db`。
+- `now`：現在時間加上 `meal_clock_offset`（示範時鐘）。
+- `counter`：遊客頻率限制的計數，只放記憶體。
+- 沒有 `lock`：遊客抽選只讀資料表，沒有要排隊的寫入。
 
 **時間一律經過 `deps.now`**：核心的功能程式一律經 `ctx.now()`、`ctx.random()` 取得時間與亂數，這兩個再去呼叫注入的 `deps.now`、`deps.random`；只有沒注入時，`service.js` 才退回系統時間（`new Date()`）與 `Math.random()`。日期界線用台北時間計（`MealPlaces.taipei()`）。Demo 版的 `now` 是現在時間加上 localStorage 的 `meal_clock_offset`，右上角 🕒 示範時鐘就靠這個把時間撥到晚上或隔天，示範營業時間與跨午夜的店（見「示範時鐘」那篇）。
 
@@ -144,7 +150,7 @@ public void run(ApplicationArguments args) {
                     item.tags(), item.vegan()));
         }
     }
-    // 超商品類同理
+    // ……超商品類也是同樣的寫法
 }
 ```
 
@@ -153,7 +159,7 @@ public void run(ApplicationArguments args) {
 | 本站 Demo | meal-draw | 說明 |
 |---|---|---|
 | `deps.repo`（LocalStorageRepo） | Spring Data JPA + H2 | 資料存取 |
-| `deps.lock` 直接執行 | `@Transactional` + 列鎖 | 瀏覽器單執行緒，不會有兩個請求同時進來 |
+| 沒有鎖 | 遊客：`@Transactional(readOnly = true)`；會員：`@Transactional` + `users.lockById` | 遊客抽選只讀；Java 版會員抽選要寫紀錄，才需要鎖（見「資安取捨」） |
 | `deps.now`（含示範時鐘偏移） | `Clock` bean（`Asia/Taipei`） | 時間可替換 |
 | `deps.random` | `Random` bean | 亂數可替換，測試用固定種子 |
 | `deps.counter`（記憶體） | `GuestRateLimiter` | 遊客頻率限制的計數 |
@@ -165,5 +171,5 @@ public void run(ApplicationArguments args) {
 
 - **依賴反轉**：抽選規則不依賴 localStorage，也不依賴 JPA，兩邊都只依賴「repo、時間、亂數」這幾個抽象。換執行環境只要換 `deps`。
 - **為什麼時間與亂數也要注入？** 營業時間、跨午夜、頻率限制的一分鐘視窗都跟時間有關，平均抽選跟亂數有關。不注入就只能寫「大概會過」的測試；注入之後可以把時間撥到關門前 29 分鐘，或用固定種子驗證抽出來的分布。
-- **Demo 模式少了什麼？** 沒有真的鎖（瀏覽器單執行緒，不需要），沒有登入，也不呼叫 AI。meal-draw 的會員功能（JWT 登入、問卷、每日上限、歷史）與 AI 換算問卷比重、推測菜單都沒搬過來：後端在訪客自己的瀏覽器裡，帳號與金鑰放進前端等於公開，只留遊客模式也比較好操作。
+- **Demo 模式少了什麼？** 沒有鎖（遊客抽選只讀資料表），沒有登入，也不呼叫 AI。meal-draw 的會員功能（JWT 登入、問卷、每日上限、歷史）與 AI 換算問卷比重、推測菜單都沒搬過來：後端在訪客自己的瀏覽器裡，帳號與金鑰放進前端等於公開，只留遊客模式也比較好操作。完整清單在「Java 版才有的功能」。
 - **localStorage 的限制**：容量有限、使用者可以自己改內容、換瀏覽器資料就不見。這裡只拿來示範，所以每個請求還是當成不可信的輸入驗證。

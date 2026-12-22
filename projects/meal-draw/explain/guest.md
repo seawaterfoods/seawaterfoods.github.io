@@ -102,7 +102,7 @@ function storeResponse(result, now) {
 }
 ```
 
-部落格版的示範資料全是整理過的菜（`CURATED`），`menuNote` 都是 `null`。推測與回報的分支照 Java 版留著，測試直接改資料列來驗。
+部落格版的示範資料全是整理過的菜（`CURATED`），`menuNote` 都是 `null`。依店名推測菜單、使用者回報菜價是 Java 版的會員功能，部落格版沒做（見「Java 版才有的功能」）；結果卡的這兩個分支照 Java 版留著，測試直接改資料列來驗。
 
 **Demo 的計數器**（`js/demo-backend.js`，節錄）只放記憶體，重新整理頁面就歸零。視窗用 `deps.now` 判斷，也就是含示範時鐘偏移的時間，和核心看到的「現在」一致：
 

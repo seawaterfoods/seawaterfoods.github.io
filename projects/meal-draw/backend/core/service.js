@@ -8,7 +8,6 @@
  *
  * 這份程式不知道自己跑在哪裡，所有外部能力都由 deps 注入：
  *   deps.repo       資料存取（Demo：localStorage；測試：記憶體）
- *   deps.lock       互斥鎖（寫入資料時依序處理）
  *   deps.now        目前時間（測試注入固定時間，驗證營業時間與日期界線）
  *   deps.random     0～1 的亂數（測試注入固定種子，抽選結果可重現）
  *   deps.counter    計數器（遊客頻率限制）
@@ -37,9 +36,6 @@ function MealError(code, message, status) {
 function createMealService(deps) {
   'use strict';
 
-  var config = {};
-  Object.keys(deps.config || {}).forEach(function (k) { config[k] = deps.config[k]; });
-
   var routes = Object.create(null);   // 沒有原型：action 名稱 constructor / toString 不會找到內建方法
   var seeders = [];
   var places = MealPlaces.source(deps.places || MealSeed.places);
@@ -47,7 +43,6 @@ function createMealService(deps) {
   var ctx = {
     deps: deps,
     repo: deps.repo,
-    config: config,
     places: places,
 
     /**
@@ -61,80 +56,25 @@ function createMealService(deps) {
       routes[action] = { access: access, handler: handler };
     },
     onSeed: function (fn) { seeders.push(fn); },
-    /** 模組內部呼叫另一個 action */
-    call: function (action, req, meta) {
-      var route = routes[action];
-      if (!route) throw new Error('未知的 action：' + action);
-      return route.handler(req || {}, meta || {});
-    },
 
     error: function (code, message, status) { return new MealError(code, message, status); },
 
     // ---------- 時間與亂數 ----------
     now: function () { return deps.now ? deps.now() : new Date(); },
-    nowMs: function () { return ctx.now().getTime(); },
     /** 台北時間的今天 YYYY-MM-DD */
     today: function () { return MealPlaces.taipei(ctx.now()).ymd; },
     random: function () { return deps.random ? deps.random() : Math.random(); },
-    withLock: function (fn) { return deps.lock ? deps.lock(fn) : fn(); },
 
-    // ---------- 資料存取小工具 ----------
-    find: function (table, key, value) {
-      var rows = ctx.repo.list(table);
-      for (var i = 0; i < rows.length; i++) if (String(rows[i][key]) === String(value)) return rows[i];
-      return null;
-    },
-    where: function (table, key, value) {
-      return ctx.repo.list(table).filter(function (r) { return String(r[key]) === String(value); });
-    },
-    /** 自動遞增編號（目前最大值 + 1）。在鎖裡呼叫才不會重複 */
-    nextId: function (table) {
-      var max = 0, key = MealKeys[table];
-      ctx.repo.list(table).forEach(function (r) { max = Math.max(max, Number(r[key]) || 0); });
-      return max + 1;
-    },
+    // ---------- 資料表欄位轉型（值可能全部變成字串） ----------
     bool: function (v) { return v === true || v === 'TRUE' || v === 'true' || v === 1 || v === '1'; },
     /** 集合欄位：存成 'BEEF,PORK'，讀回陣列 */
     list: function (v) {
       if (Array.isArray(v)) return v.slice();
       return String(v == null ? '' : v).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     },
-    json: function (v, fallback) {
-      if (v == null || v === '') return fallback;
-      if (typeof v === 'object') return v;
-      try { return JSON.parse(v); } catch (e) { return fallback; }
-    },
 
     // ---------- 輸入驗證（Java：Bean Validation） ----------
-    bad: function (message) { return ctx.error('INVALID_BODY', message); },
-    int: function (v, field, min, max) {
-      var n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
-      if (typeof n !== 'number' || !isFinite(n) || Math.floor(n) !== n || n < min || n > max) {
-        throw ctx.bad(field + ' 必須是 ' + min + '～' + max + ' 的整數');
-      }
-      return n;
-    },
-    text: function (v, field, max) {
-      var s = v == null ? '' : String(v).trim();
-      if (!s) throw ctx.bad(field + ' 不可空白');
-      if (s.length > max) throw ctx.bad(field + ' 太長（上限 ' + max + ' 字）');
-      return s;
-    },
-    oneOf: function (v, list, field) {
-      if (list.indexOf(v) < 0) throw ctx.bad(field + ' 不是可用的選項：' + v);
-      return v;
-    },
-    /** 選填的代碼集合：每個值都要在清單內，重複的去掉 */
-    setOf: function (v, list, field) {
-      if (v == null) return [];
-      if (!Array.isArray(v)) throw ctx.bad(field + ' 必須是陣列');
-      var out = [];
-      v.forEach(function (x) {
-        ctx.oneOf(x, list, field);
-        if (out.indexOf(x) < 0) out.push(x);
-      });
-      return out;
-    }
+    bad: function (message) { return ctx.error('INVALID_BODY', message); }
   };
 
   MealModules.forEach(function (register) { register(ctx); });
@@ -174,7 +114,6 @@ function createMealService(deps) {
     handle: handle,
     seed: seed,
     actions: function () { return Object.keys(routes).map(function (a) { return { action: a, access: routes[a].access }; }); },
-    config: config,
     places: places
   };
 }
