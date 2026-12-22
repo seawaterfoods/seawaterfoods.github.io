@@ -19,6 +19,7 @@ var Help = (function () {
   /** 主題清單：同時是「實作說明總覽」的建議閱讀順序 */
   var TOPICS = [
     { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '先看這篇，掌握全貌' },
+    { id: 'help', group: '基礎架構', title: '「？」說明系統', hint: '右上角 📘 實作說明旁的 ?，或在網址加 ?help=jwt、?guide=1' },
     { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份核心換掉外部依賴', hint: '點右上角 DEMO 標籤，或 🛠 API 看每次請求' },
     { id: 'jwt', group: '帳號與權限', title: '登入與 JWT', hint: '右上角「登入」選一個示範帳號，再點帳號名稱看 token' }
   ];
@@ -113,7 +114,8 @@ var Help = (function () {
     UI.modal('helpModal',
       header('📘 實作說明總覽') +
       '<p class="intro">每個功能旁的 <span class="help" style="display:inline-flex">?</span> 都能打開對應說明。' +
-      '每篇都有流程圖、本站實作、meal-draw（Spring Boot）的原始碼對照與面試重點。建議依序閱讀：</p></div>' +
+      '每篇都有流程圖、本站實作、meal-draw（Spring Boot）的原始碼對照與面試重點。建議依序閱讀：' +
+      UI.help('help', '說明系統怎麼做') + '</p></div>' +
       '<div class="modal-body guide-list">' + groups.map(function (g) {
         return '<h3>' + UI.esc(g.name) + '</h3><ol start="' + (n + 1) + '">' + g.items.map(function (t) {
           n++;

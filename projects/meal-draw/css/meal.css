@@ -148,6 +148,8 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
   border: 1.5px solid var(--bamboo-2); background: var(--paper); color: var(--bamboo-2); font: 700 13px/1 'Noto Sans TC', sans-serif; padding: 0; flex: none; }
 .help:hover { background: var(--bamboo-2); color: #fff; }
+.top .help { border-color: var(--gold); color: var(--gold); background: transparent; align-self: center; }
+.top .help:hover { background: var(--gold); color: var(--night); }
 .stage .help { border-color: var(--gold); color: var(--gold); background: transparent; }
 
 /* 卡片區 */

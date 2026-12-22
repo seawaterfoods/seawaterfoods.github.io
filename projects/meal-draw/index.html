@@ -24,9 +24,12 @@
     <div class="spacer"></div>
     <div class="top-tools">
       <button type="button" class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
+      <button type="button" class="help" data-help="demo-mode" title="API 紀錄與 Demo 模式" aria-label="API 紀錄與 Demo 模式">?</button>
       <button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
+      <button type="button" class="help" data-help="help" title="說明系統怎麼做" aria-label="說明系統怎麼做">?</button>
     </div>
     <span id="userSlot" class="row" style="flex:none"></span>
+    <button type="button" class="help" data-help="jwt" title="登入與 JWT" aria-label="登入與 JWT">?</button>
   </div>
 </header>
 
@@ -89,6 +92,7 @@
     <span class="row">
       <button type="button" class="small-btn" data-help="architecture">整體架構</button>
       <button type="button" class="small-btn" data-help="demo-mode">Demo 模式</button>
+      <button type="button" class="small-btn" data-help="help">說明系統</button>
       <button type="button" class="small-btn" id="resetBtn">重置示範資料</button>
     </span>
     <a href="/#projects">← 回作品集</a>
