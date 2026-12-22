@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>吃什麼抽抽樂｜每日外食抽選示範</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏮</text></svg>">
+  <meta name="description" content="吃什麼抽抽樂：把 Spring Boot 版的每日外食抽選搬進瀏覽器執行的示範，每個功能都附實作說明與 Java 原始碼對照。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+  <link rel="stylesheet" href="css/meal.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="./">🏮 吃什麼抽抽樂<small>夜市籤筒・今天吃這個</small></a>
+    <button type="button" class="pill" data-help="demo-mode" title="Demo 模式：後端在你的瀏覽器裡執行">DEMO</button>
+    <div class="spacer"></div>
+    <div class="top-tools">
+      <button type="button" class="top-btn" id="logBtn" title="查看每一次 API 請求">🛠 API</button>
+      <button type="button" class="top-btn" id="guideBtn" title="實作說明總覽">📘 實作說明</button>
+    </div>
+    <span id="userSlot" class="row" style="flex:none"></span>
+  </div>
+</header>
+
+<section class="stage">
+  <div class="lanterns" aria-hidden="true">
+    <span class="lantern" style="left:6%"></span>
+    <span class="lantern" style="left:19%"></span>
+    <span class="lantern" style="left:33%"></span>
+    <span class="lantern" style="left:47%"></span>
+    <span class="lantern" style="left:61%"></span>
+    <span class="lantern" style="left:75%"></span>
+    <span class="lantern" style="left:89%"></span>
+  </div>
+  <div class="stage-inner">
+    <div class="tube-wrap">
+      <button type="button" class="tube" id="tube" aria-label="搖籤筒，抽一支籤">
+        <span class="stick"></span><span class="stick"></span><span class="stick"></span><span class="stick"></span><span class="stick"></span>
+        <span class="cup"></span>
+        <span class="band"></span>
+        <span class="label">抽</span>
+      </button>
+    </div>
+    <div>
+      <h1>今天吃什麼？<br><em>搖一支籤</em>就決定</h1>
+      <p class="lead">依位置、營業時間、預算和不吃的東西，從附近的虛構店家抽出一道菜，或一組超商組合。
+        登入後照你的問卷加權。 <button type="button" class="help" data-help="architecture" title="整體架構" aria-label="整體架構">?</button></p>
+      <div class="places" id="places" role="group" aria-label="位置">
+        <button type="button" class="chip on" data-place="demo" aria-pressed="true">📍 <span id="placeName">示範廣場</span></button>
+        <button type="button" class="chip" data-place="mine" aria-pressed="false">🧭 用我的位置</button>
+        <button type="button" class="chip" data-place="none" aria-pressed="false">🚫 不給位置</button>
+      </div>
+      <button type="button" class="draw-btn" id="drawBtn">搖一支籤</button>
+      <div class="who" id="who"></div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div id="ask"></div>
+  <div id="result"></div>
+
+  <div class="cards">
+    <section class="card" id="prefCard">
+      <h3>📝 偏好問卷</h3>
+      <p>口味、喜歡的類型、不吃的東西、預算、份量、交通方式，全部選填。</p>
+      <div class="empty">登入示範帳號後可以填寫。</div>
+    </section>
+    <section class="card" id="todayCard">
+      <h3>🎋 今天的籤</h3>
+      <div class="empty">今天還沒抽。每天最多抽 5 次。</div>
+    </section>
+    <section class="card" id="historyCard">
+      <h3>📜 最近 14 天</h3>
+      <div class="empty">登入後，抽過的籤會記在這裡。</div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <span>這是技術示範：店家、菜單、帳號都是虛構的，不能訂餐。後端程式在你的瀏覽器裡執行，資料只存在這個瀏覽器的 localStorage。</span>
+    <span class="row">
+      <button type="button" class="small-btn" data-help="architecture">整體架構</button>
+      <button type="button" class="small-btn" data-help="demo-mode">Demo 模式</button>
+      <button type="button" class="small-btn" id="resetBtn">重置示範資料</button>
+    </span>
+    <a href="/#projects">← 回作品集</a>
+  </footer>
+</main>
+
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="實作說明"></div>
+
+<aside class="drawer" id="drawer" aria-live="polite">
+  <div class="drawer-h"><h2 id="drawerTitle"></h2><span id="drawerHelp"></span><button type="button" class="x" id="drawerClose" aria-label="關閉">×</button></div>
+  <div class="drawer-b" id="drawerBody"></div>
+  <div class="drawer-f" id="drawerFoot"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!-- 後端核心：crypto 與 jwt 直接沿用海味鮮市；其餘是抽抽樂自己的 core，Demo 模式在瀏覽器執行 -->
+<script src="../shop/backend/core/crypto.js"></script>
+<script src="../shop/backend/core/jwt.js"></script>
+<script src="backend/core/enums.js"></script>
+<script src="backend/core/seed.js"></script>
+<script src="backend/core/place.js"></script>
+<script src="backend/core/schema.js"></script>
+<script src="backend/core/modules/auth.js"></script>
+<script src="backend/core/modules/catalog.js"></script>
+<script src="backend/core/service.js"></script>
+
+<!-- 前端 -->
+<script src="js/demo-backend.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ui-core.js"></script>
+<script src="js/help.js"></script>
+<script src="js/ui-auth.js"></script>
+<script src="js/ui-log.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

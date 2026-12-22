@@ -1,0 +1,173 @@
+# Demo 模式：同一份核心換掉外部依賴
+
+這個頁面沒有後端伺服器。按下按鈕時，請求交給頁面裡的 `service.handle()`，資料存在你瀏覽器的 localStorage。跑的不是另外寫的假資料，而是 `backend/core/*.js` 這份核心，和 `node tools/test-meal.mjs` 測的是同一份，只是把資料存取、時間、亂數、金鑰換成瀏覽器版本。
+
+右上角 🛠 API 可以看到每一次請求與回應的 JSON，token 和密碼在紀錄裡會遮掉。
+
+## 流程
+
+```mermaid
+flowchart TB
+  subgraph Core["backend/core（同一份程式）"]
+    S["createMealService(deps)"]
+    M["modules：auth、catalog……"]
+    S --- M
+  end
+  subgraph Demo["Demo（瀏覽器，js/demo-backend.js）"]
+    R1["LocalStorageRepo"]
+    T1["現在時間 + 示範時鐘偏移"]
+    X1["Math.random、localStorage 金鑰"]
+  end
+  subgraph Test["測試（tools/test-meal.mjs）"]
+    R2["記憶體 repo"]
+    T2["固定時鐘，可往後撥"]
+    X2["固定種子亂數、固定金鑰"]
+  end
+  S -- "deps 注入" --> Demo
+  S -- "deps 注入" --> Test
+```
+
+第一次打開頁面時資料是空的，`DemoBackend.create()` 會呼叫 `service.seed()` 寫入示範帳號、餐廳、菜單與超商品類。之後重新整理都讀 localStorage 裡的資料。
+
+## 本站實作
+
+**Repository 介面**：核心只用到這幾個方法，Demo 與測試各實作一份。
+
+```js
+// 約定
+// list(table) → rows（回傳副本）
+// insert(table, row)
+// update(table, keyField, id, patch) → row | null
+// remove(table, keyField, id)
+// reset({ table: rows })
+```
+
+**組裝 deps**（`js/demo-backend.js`，節錄）：
+
+```js
+service = createMealService({
+  repo: repo,                              // LocalStorageRepo，key：meal_demo_db
+  lock: function (fn) { return fn(); },    // 瀏覽器單執行緒，直接執行
+  now: now,                                // 現在時間 + meal_clock_offset
+  random: Math.random,
+  randomHex: randomHex,                    // crypto.getRandomValues
+  secret: secret(),                        // 第一次用到時隨機產生，存在 meal_demo_secret
+  counter: counter,                        // 遊客頻率限制，只放記憶體
+  logError: function (e) { console.error('[demo backend]', e); }
+});
+if (repo.isEmpty()) service.seed();
+```
+
+**時間一律經過 `deps.now`**：核心裡沒有 `new Date()`，日期界線用台北時間計（`MealPlaces.taipei()`）。Demo 版的 `now` 是現在時間加上 localStorage 的 `meal_clock_offset`，之後的示範時鐘就靠這個把時間撥到晚上或隔天，示範營業時間與每日上限。
+
+**資料表欄位都是純值**：集合存成 `'BEEF,PORK'`，Map 存 JSON 字串，時間存毫秒數字，日期存 `'YYYY-MM-DD'`。讀回時一律經 `Number()`、`ctx.bool()`、`ctx.list()` 轉換，所以同一份核心之後放到 Google Sheets 這種「全部變字串」的儲存也能用。
+
+**資料版本**：`DB_VERSION` 是 1。資料表結構或 seed 形狀改了就遞增，舊瀏覽器裡的資料會自動重建。頁尾的「重置示範資料」則是手動清掉 `meal_demo_db` 再 seed 一次。
+
+**模擬網路**（`js/api.js`）：請求與回應都先 JSON 序列化再解析，前後端不共用物件；中間加 100～250ms 延遲，按鈕的「處理中」狀態才看得到。
+
+**示範資料**：店家來源有 22 個（18 家餐廳、4 間超商門市），其中 15 家餐廳有菜單，共 88 道菜，另有 15 個超商品類。全部虛構，從 meal-draw 的 `demo-data.yml` 轉來。
+
+## Java 對照
+
+meal-draw 把時間與亂數集中成 bean，正式環境用系統時鐘：
+
+```java
+// meal-draw：src/main/java/tw/mealdraw/config/TimeConfig.java
+/** 時間與亂數來源：集中成 bean，測試可以用固定的取代。日期界線一律以 Asia/Taipei 計。 */
+@Configuration
+public class TimeConfig {
+
+    public static final ZoneId ZONE = ZoneId.of("Asia/Taipei");
+
+    @Bean
+    Clock clock() {
+        return Clock.system(ZONE);
+    }
+
+    @Bean
+    Random random() {
+        return new Random();
+    }
+}
+```
+
+測試用 `@Primary` 換成可以往後撥的時鐘與固定種子的亂數。這裡的 `tools/test-meal.mjs` 做的是同一件事（`setNow()` 與 `seeded()`）：
+
+```java
+// meal-draw：src/test/java/tw/mealdraw/draw/DrawTestConfig.java（節錄）
+public static final Instant START = Instant.parse("2026-12-18T04:00:00Z"); // 週五 12:00 Asia/Taipei
+public static final long SEED = 42L;
+
+@Bean
+@Primary
+public MutableClock testClock() {
+    return new MutableClock();
+}
+
+@Bean
+@Primary
+public Random testRandom() {
+    return new Random(SEED);
+}
+```
+
+抽選服務從建構子拿到這些依賴，自己不建立：
+
+```java
+// meal-draw：src/main/java/tw/mealdraw/draw/DrawService.java（節錄）
+public DrawService(AppUserRepository users, Random random, Clock clock, PlaceSource placeSource,
+        DrawRecordRepository records,
+        PreferenceRepository preferences, PreferenceService preferenceService, MenuLoader menuLoader,
+        ConvenienceItemRepository convenienceItems,
+        PendingMenuRepository pendingMenus, QuestionService questions, JsonMapper json) {
+    this.users = users;
+    this.engine = new DrawEngine(random);
+    this.clock = clock;
+    this.placeSource = placeSource;
+    // ……
+}
+```
+
+示範資料在啟動時由 `ApplicationRunner` 寫入（H2 記憶體資料庫，每次啟動都是全新資料），對應這裡的 `service.seed()`：
+
+```java
+// meal-draw：src/main/java/tw/mealdraw/catalog/DemoCatalog.java（節錄）
+@Override
+@Transactional
+public void run(ApplicationArguments args) {
+    LocalDate today = LocalDate.now(TAIPEI);
+    for (RestaurantDef def : data.restaurants()) {
+        if (restaurants.findByRef(def.ref()).isPresent()) {
+            continue;
+        }
+        Restaurant restaurant = restaurants.save(
+                new Restaurant(def.ref(), def.category(), def.dineIn(), def.takeout(), today));
+        for (MenuItemDef item : def.menu()) {
+            menuItems.save(new MenuItem(restaurant, item.name(), item.price(), item.portion(),
+                    item.tags(), item.vegan()));
+        }
+    }
+    // 超商品類同理
+}
+```
+
+## 概念對照
+
+| 本站 Demo | meal-draw | 說明 |
+|---|---|---|
+| `deps.repo`（LocalStorageRepo） | Spring Data JPA + H2 | 資料存取 |
+| `deps.lock` 直接執行 | `@Transactional` + 列鎖 | 瀏覽器單執行緒，不會有兩個請求同時進來 |
+| `deps.now`（含示範時鐘偏移） | `Clock` bean（`Asia/Taipei`） | 時間可替換 |
+| `deps.random` | `Random` bean | 亂數可替換，測試用固定種子 |
+| `meal_demo_secret` | `APP_JWT_SECRET`，沒設就啟動時隨機產生 | JWT 金鑰 |
+| `service.seed()`（資料空的時候） | `DemoAccounts`、`DemoCatalog`（`ApplicationRunner`） | 示範資料 |
+| `MealPlaces.source(MealSeed.places)` | `FakePlaceSource` + `demo-data.yml` | 虛構店家來源 |
+| `DB_VERSION` 遞增重建 | `ddl-auto: create` | 結構變動時重建資料 |
+
+## 面試重點
+
+- **依賴反轉**：抽選規則不依賴 localStorage，也不依賴 JPA，兩邊都只依賴「repo、時間、亂數」這幾個抽象。換執行環境只要換 `deps`。
+- **為什麼時間與亂數也要注入？** 營業時間、每日上限、14 天歷史都跟時間有關，加權抽選跟亂數有關。不注入就只能寫「大概會過」的測試；注入之後可以把時間撥到關門前 29 分鐘，或用固定種子驗證抽出來的分布。
+- **Demo 模式少了什麼？** 沒有真的鎖（瀏覽器單執行緒，不需要），也不呼叫 AI。meal-draw 用 AI 換算問卷比重與推測菜單，金鑰放在伺服器的環境變數；放進前端等於公開，所以這裡只用規則式的備援版本。
+- **localStorage 的限制**：容量有限、使用者可以自己改內容、換瀏覽器資料就不見。這裡只拿來示範，所以每個請求還是當成不可信的輸入驗證。

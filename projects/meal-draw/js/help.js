@@ -1,0 +1,144 @@
+/**
+ * 實作說明系統
+ *
+ * 頁面上所有 <button class="help" data-help="主題"> 點下去，會讀取 explain/<主題>.md 並以分頁顯示。
+ * Markdown 格式約定：
+ *   # 標題
+ *   一段簡介（顯示在分頁上方）
+ *   ## 流程          ← 每個 ## 是一個分頁
+ *   ## 本站實作
+ *   ## Java 對照
+ *   ## 概念對照
+ *   ## 面試重點
+ *
+ * 要修改說明內容，直接編輯 explain/*.md 即可，不用動程式。
+ */
+var Help = (function () {
+  'use strict';
+
+  /** 主題清單：同時是「實作說明總覽」的建議閱讀順序 */
+  var TOPICS = [
+    { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '先看這篇，掌握全貌' },
+    { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份核心換掉外部依賴', hint: '點右上角 DEMO 標籤，或 🛠 API 看每次請求' },
+    { id: 'jwt', group: '帳號與權限', title: '登入與 JWT', hint: '右上角「登入」選一個示範帳號，再點帳號名稱看 token' }
+  ];
+
+  var cache = {};
+  var currentDoc = null;
+
+  function topic(id) {
+    for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].id === id) return TOPICS[i];
+    return { id: id, title: id };
+  }
+
+  function parse(md) {
+    md = md.replace(/\r\n/g, '\n');
+    var title = '', intro = '', sections = [], current = null, fence = false;
+    md.split('\n').forEach(function (line) {
+      if (/^```/.test(line)) fence = !fence;           // 程式碼區塊裡的 # 不是標題
+      var h1 = !fence && /^# (.+)$/.exec(line), h2 = !fence && /^## (.+)$/.exec(line);
+      if (h1 && !title) { title = h1[1].trim(); return; }
+      if (h2) { current = { name: h2[1].trim(), body: '' }; sections.push(current); return; }
+      if (current) current.body += line + '\n';
+      else intro += line + '\n';
+    });
+    return { title: title, intro: intro.trim(), sections: sections };
+  }
+
+  function load(id) {
+    if (cache[id]) return Promise.resolve(cache[id]);
+    return Site.fetchText('explain/' + id + '.md').then(function (md) {
+      cache[id] = parse(md);
+      return cache[id];
+    });
+  }
+
+  function header(title) {
+    return '<div class="modal-h"><div class="row"><h2>' + UI.esc(title) + '</h2>' +
+      '<button class="x" data-close aria-label="關閉">×</button></div>';
+  }
+
+  function open(id, tabName) {
+    var el = UI.$('helpModal');
+    UI.modal('helpModal', header('載入中…') + '</div>');
+    load(id).then(function (doc) {
+      currentDoc = doc;
+      var t = topic(id);
+      var idx = TOPICS.indexOf(t);
+      var prev = idx > 0 ? TOPICS[idx - 1] : null, next = idx >= 0 ? TOPICS[idx + 1] : null;
+      el.innerHTML =
+        header(doc.title || t.title) +
+        (doc.intro ? '<div class="intro markdown" id="helpIntro"></div>' : '') +
+        '<div class="tabs" id="helpTabs" role="tablist">' + doc.sections.map(function (s, i) {
+          return '<button type="button" role="tab" data-tab="' + i + '">' + UI.esc(s.name) + '</button>';
+        }).join('') + '</div></div>' +
+        '<div id="helpBody"></div>' +
+        '<div class="row" style="padding:0 20px 20px;gap:8px;flex-wrap:wrap">' +
+        (prev ? '<button type="button" class="small-btn" data-topic="' + prev.id + '">← ' + UI.esc(prev.title) + '</button>' : '') +
+        '<button type="button" class="small-btn" data-guide>📘 全部說明</button>' +
+        (next ? '<button type="button" class="small-btn" data-topic="' + next.id + '">' + UI.esc(next.title) + ' →</button>' : '') +
+        '</div>';
+      if (doc.intro) Site.renderMarkdown(doc.intro, UI.$('helpIntro'));
+      var start = 0;
+      if (tabName) doc.sections.forEach(function (s, i) { if (s.name.indexOf(tabName) >= 0) start = i; });
+      showTab(doc, start);
+      el.scrollTop = 0;
+    }).catch(function (e) {
+      el.innerHTML = header(topic(id).title) + '</div><div class="modal-body">' + UI.errorHtml(e) + '</div>';
+    });
+  }
+
+  function showTab(doc, i) {
+    UI.$('helpTabs').querySelectorAll('button').forEach(function (b) {
+      var on = Number(b.getAttribute('data-tab')) === i;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var body = UI.$('helpBody');
+    body.innerHTML = '';
+    var div = document.createElement('div');
+    body.appendChild(div);
+    if (doc.sections[i]) Site.renderMarkdown(doc.sections[i].body, div);
+  }
+
+  /** 總覽：依建議順序列出全部主題 */
+  function guide() {
+    var groups = [];
+    TOPICS.forEach(function (t) {
+      var g = groups.filter(function (x) { return x.name === t.group; })[0];
+      if (!g) { g = { name: t.group, items: [] }; groups.push(g); }
+      g.items.push(t);
+    });
+    var n = 0;
+    UI.modal('helpModal',
+      header('📘 實作說明總覽') +
+      '<p class="intro">每個功能旁的 <span class="help" style="display:inline-flex">?</span> 都能打開對應說明。' +
+      '每篇都有流程圖、本站實作、meal-draw（Spring Boot）的原始碼對照與面試重點。建議依序閱讀：</p></div>' +
+      '<div class="modal-body guide-list">' + groups.map(function (g) {
+        return '<h3>' + UI.esc(g.name) + '</h3><ol start="' + (n + 1) + '">' + g.items.map(function (t) {
+          n++;
+          return '<li><button type="button" data-topic="' + t.id + '">' + UI.esc(t.title) + '</button>' +
+            (t.hint ? '<br><span>' + UI.esc(t.hint) + '</span>' : '') + '</li>';
+        }).join('') + '</ol>';
+      }).join('') + '</div>');
+  }
+
+  // 全域事件委派：任何地方的「？」都能開說明
+  document.addEventListener('click', function (e) {
+    var h = e.target.closest('[data-help]');
+    if (h) { e.preventDefault(); e.stopPropagation(); open(h.getAttribute('data-help'), h.getAttribute('data-tab')); return; }
+    var m = UI.$('helpModal');
+    if (!m.contains(e.target)) return;
+    var tab = e.target.closest('[data-tab]');
+    if (tab && currentDoc) { showTab(currentDoc, Number(tab.getAttribute('data-tab'))); return; }
+    var tp = e.target.closest('[data-topic]');
+    if (tp) { open(tp.getAttribute('data-topic')); return; }
+    if (e.target.closest('[data-guide]')) { guide(); return; }
+    if (e.target.closest('[data-close]')) {
+      m.classList.remove('on');
+      if (!UI.$('drawer').classList.contains('on')) UI.$('overlay').classList.remove('on');
+    }
+  }, true);
+
+  return { open: open, guide: guide, topics: TOPICS };
+})();
