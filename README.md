@@ -13,7 +13,7 @@
 | `CLAUDE.md` | 架構規則與注意事項（core 不可呼叫平台 API、字串值、i18n 規則等） | AI 協作工具 |
 | `projects/shop/explain/*.md` | 每個功能的實作說明，網站上的「？」按鈕；英文版在 `explain/en/` | 網站訪客 |
 | `projects/meal-draw/explain/*.md` | 抽抽樂每個功能的實作說明（只有中文） | 網站訪客 |
-| `ai/ai.md` | 網站上的〈AI 應用開發〉頁 | 網站訪客 |
+| `blog/posts/ai-development.md` | 學習日誌裡的〈AI 應用開發〉 | 網站訪客 |
 | `blog/posts/build-seawaterfoods.md` | 重建過程的日誌 | 網站訪客 |
 | `blog/posts/meal-draw-spring-boot.md` | 日誌〈用 Spring Boot 做吃什麼抽抽樂〉（Java 版） | 網站訪客 |
 | `blog/posts/meal-draw-browser.md` | 日誌〈把抽抽樂從 Spring Boot 搬進瀏覽器〉（部落格版） | 網站訪客 |
@@ -25,7 +25,7 @@
 ├─ index.html                 首頁：自我介紹、作品、技能、經歷
 ├─ 404.html                   找不到頁面＋舊版 Hexo 網址轉址
 ├─ assets/                    共用 CSS / JS（header、深色模式、Markdown 渲染）
-├─ ai/                        〈AI 應用開發〉頁：index.html 顯示 ai.md
+├─ ai/                        舊網址，導向學習日誌的〈AI 應用開發〉
 ├─ blog/
 │   ├─ index.html             日誌列表（搜尋、標籤篩選）
 │   ├─ post/index.html        日誌閱讀頁（/blog/post/?p=檔名）
@@ -139,7 +139,7 @@ projects/shop/
 - Google Sheets 讀回來的值都是字串，比較與加總前先 `Number()` / `String()`
 - 新增 module 檔案要在 `index.html` 加 `<script>`；改了資料表或示範資料要調高 `js/demo-backend.js` 的 `DB_VERSION`
 - 新功能要在 `js/help.js` 的 `TOPICS` 登記，並新增 `explain/<主題>.md` 與英文版
-- AI 客服的工具、上限或模型有變動時，一併更新 `explain/ai-chat.md` 與 `ai/ai.md`
+- AI 客服的工具、上限或模型有變動時，一併更新 `explain/ai-chat.md` 與 `blog/posts/ai-development.md`
 
 ### 現場 Demo 建議順序
 

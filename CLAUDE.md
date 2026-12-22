@@ -12,7 +12,7 @@ The site has these parts:
 - **Java practice browser:** `projects/java-practice/`. `files.json` is generated.
 - **Seafood shop demo 海味鮮市:** `projects/shop/`. This is where most of the code is.
 - **Meal draw demo 吃什麼抽抽樂:** `projects/meal-draw/`. A guest-only port of a separate Spring Boot project (meal-draw).
-- **AI 應用開發 page:** `ai/index.html` renders `ai/ai.md`. Keep its facts in sync with the chat module (tools, limits, models), and don't add numbers or claims without a source. It links into the shop with `/projects/shop/?help=<topic>`, which opens that explainer.
+- **AI 應用開發 post:** `blog/posts/ai-development.md` (moved from `ai/`; `ai/index.html` now only redirects to it). Keep its facts in sync with the chat module (tools, limits, models), and don't add numbers or claims without a source. It links into the shop with `/projects/shop/?help=<topic>`, which opens that explainer.
 
 ## Documentation map
 
