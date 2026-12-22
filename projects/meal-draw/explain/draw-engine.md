@@ -1,6 +1,6 @@
 # 抽選引擎：平均抽店、抽菜、配超商組合
 
-按下「搖一支籤」後，真正決定吃什麼的是 `backend/core/engine.js` 的 `MealEngine`。它是純邏輯：不讀資料表、不看時鐘，時間、位置、店家與菜單都由呼叫的人傳進來，亂數也是建構時注入的函式。這和 meal-draw 的 `DrawEngine` 是同一個設計，Java 版建構子收 `java.util.Random`，這裡收 `random()`。
+按下「搖一支籤」後，決定吃什麼的是 `backend/core/engine.js` 的 `MealEngine`。它是純邏輯：不讀資料表、不看時鐘，時間、位置、店家與菜單都由呼叫的人傳進來，亂數也是建構時注入的函式。這和 meal-draw 的 `DrawEngine` 是同一個設計，Java 版建構子收 `java.util.Random`，這裡收 `random()`。
 
 部落格版只搬了遊客會用到的三個方法：平均抽一家店（`drawStoreUniform`）、保底組合（`drawFallbackUniform`）、保底類別（`drawCategoryUniform`）。Java 版另有會員用的加權抽選（問卷比重、份量偏好、預算、不吃的東西、近期不重複），部落格版沒有會員，所以沒搬。
 
