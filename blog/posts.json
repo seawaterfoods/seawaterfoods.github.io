@@ -1,5 +1,18 @@
 [
   {
+    "slug": "meal-draw-spring-boot",
+    "title": "用 Spring Boot 做吃什麼抽抽樂",
+    "date": "2026-12-22 14:11:54",
+    "category": "專案紀錄",
+    "tags": [
+      "Spring Boot",
+      "Java",
+      "AI"
+    ],
+    "cover": "",
+    "excerpt": "我每天都不知道要吃什麼。剛好手上有一份後端面試的作業要做，就拿這件事當題目：按一下，直接告訴我去哪家店、點哪道菜、大概多少錢，或是去超商買哪幾樣，例如飯糰、沙拉、無糖茶。照單點就好，不用想。 專案叫 meal draw，用 Java 25 …"
+  },
+  {
     "slug": "build-seawaterfoods",
     "title": "重建作品集與海味鮮市：從 Hexo 到免建置網站",
     "date": "2026-12-07 14:00:00",
