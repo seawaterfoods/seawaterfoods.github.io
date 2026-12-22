@@ -81,6 +81,9 @@ var UI = (function () {
     $('drawerHelp').innerHTML = opt.help ? help(opt.help) : '';
     $('drawerBody').innerHTML = opt.body || '';
     $('drawerFoot').innerHTML = opt.foot || '';
+    // 抽屜已經開著、上面又疊了說明視窗時（例如 API 紀錄在背景重畫），只重畫內容，不搶走說明視窗的焦點
+    var top = topLayer();
+    if (isOn('drawer') && top && top !== 'drawer') return;
     openLayer('drawer');
   }
   function drawerIs(owner) { return isOn('drawer') && drawerOwner === owner; }

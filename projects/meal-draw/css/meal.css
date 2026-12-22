@@ -234,7 +234,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
 .guide-list button { border: 0; background: none; padding: 0; color: var(--lantern-2); text-decoration: underline; font-size: 15px; }
 
 /* Markdown（說明視窗） */
-.markdown { font-size: 15px; }
+.markdown { font-size: 15px; overflow-wrap: anywhere; }   /* 行內程式碼的長字串在手機上要能折行，不然會把說明視窗撐寬 */
 .markdown pre { background: #fbf6ea; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
 .markdown pre code.hljs { background: transparent; padding: 0; }
 .markdown :not(pre) > code { background: #f6eedb; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: .92em; }
@@ -300,11 +300,19 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 @media (max-width: 420px) {
   .brand small { display: none; }   /* 讓品牌和 DEMO 擠在同一行 */
   .top-tools .help { width: 20px; height: 20px; }
+  /* 360 寬時三顆位置按鈕＋? 要擠在同一行，? 不要單獨掉到下一行 */
+  .places { gap: 4px; }
+  .chip { padding: 5px 7px; font-size: 12.5px; }
+}
+@media (max-width: 340px) {   /* 320 寬再縮一點，? 還是跟位置按鈕在同一行 */
+  .places { gap: 3px; }
+  .chip { padding: 4px 5px; font-size: 12px; }
 }
 /* 減少動態：燈籠不晃、籤筒不搖，抽到的籤直接停在抽出的位置，籤紙直接出現（ui-draw.js 也把等待縮短到 0.2 秒） */
 @media (prefers-reduced-motion: reduce) {
   .lantern, .tube.shake, .stick.out, .slip, .slip .seal { animation: none; }
   .stick.out { transform: translateY(-40px) rotate(0); }
   .tube .stick, .draw-btn, .drawer, .drawer.on { transition: none; }
+  .toast { transition: none; animation: none; }   /* 目前沒有動畫，之後加了也會在這裡關掉 */
   .tube:hover:not(.shake) .stick:nth-child(odd) { translate: none; }
 }

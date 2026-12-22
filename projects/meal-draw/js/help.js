@@ -91,6 +91,8 @@ var Help = (function () {
       if (el.classList.contains('on') && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }).catch(function (e) {
       el.innerHTML = header(topic(id).title) + '</div><div class="modal-body">' + UI.errorHtml(e) + '</div>';
+      // 重畫後焦點會掉到 body，拉回視窗，Esc 與 Tab 才繼續有效
+      if (el.classList.contains('on') && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     });
   }
 
@@ -109,13 +111,21 @@ var Help = (function () {
 
   /**
    * mermaid 的圖預設等比縮到容器寬度，手機上橫向的流程圖會縮到字看不清楚。
-   * 最多縮到 800px，再窄就讓 .mermaid 左右捲動（原本就比 800px 窄的圖不受影響）。
+   * 只有橫向的圖（寬高比 > 1.5），或縮放比例低於 0.5 的圖才加寬：最多到 800px，再窄就讓 .mermaid 左右捲動。
+   * 直式的流程圖照原本等比縮放，不用左右捲；原本就比容器窄的圖不受影響。
    */
   function keepReadable(el) {
     el.querySelectorAll('.mermaid svg').forEach(function (svg) {
       var natural = parseFloat(svg.style.maxWidth);
-      // 用 width 而不是 min-width：高度才會跟著寬度算，不會留一大塊空白
-      if (natural > 0) { svg.style.width = 'max(100%, ' + Math.min(natural, 800) + 'px)'; svg.style.height = 'auto'; }
+      var box = svg.viewBox && svg.viewBox.baseVal;
+      var ratio = box && box.height > 0 ? box.width / box.height : 0;
+      var avail = svg.parentNode.clientWidth;
+      if (!(natural > 0) || !avail) return;
+      if (ratio > 1.5 || avail / natural < 0.5) {
+        // 用 width 而不是 min-width：高度才會跟著寬度算，不會留一大塊空白
+        svg.style.width = 'max(100%, ' + Math.min(natural, 800) + 'px)';
+        svg.style.height = 'auto';
+      }
     });
   }
 

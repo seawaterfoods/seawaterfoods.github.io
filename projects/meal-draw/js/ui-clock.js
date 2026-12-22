@@ -60,22 +60,25 @@ var Clock = (function () {
     });
   }
 
-  function apply(offset) {
+  /** focus：重畫抽屜後要拿回焦點的按鈕（選擇器），不然焦點會掉到 body */
+  function apply(offset, focus) {
     DemoBackend.setClockOffset(offset);
     refresh();
     UI.emit('clock:changed');
     UI.toast(offset ? '示範時鐘：' + text(DemoBackend.now()) : '示範時鐘回到現在', 2600);
     open();
+    var b = focus && $('drawer').querySelector(focus);
+    if (b && !b.disabled) b.focus({ preventScroll: true });
   }
 
-  function setTo(ymd, hm) {
+  function setTo(ymd, hm, focus) {
     hm = String(hm || '').slice(0, 5);
     var ms = Date.parse(ymd + 'T' + hm + ':00+08:00');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hm) || isNaN(ms)) {
       UI.toast('日期或時間格式不對', 2600);
       return;
     }
-    apply(ms - Date.now());
+    apply(ms - Date.now(), focus);
   }
 
   function init() {
@@ -83,9 +86,14 @@ var Clock = (function () {
     $('drawer').addEventListener('click', function (e) {
       if (!UI.drawerIs('clock')) return;
       var preset = e.target.closest('[data-preset]');
-      if (preset) { setTo($('clockDate').value, preset.getAttribute('data-preset')); return; }
-      if (e.target.closest('#clockSet')) { setTo($('clockDate').value, $('clockTime').value); return; }
-      if (e.target.closest('#clockNow')) apply(0);
+      if (preset) {
+        var hm = preset.getAttribute('data-preset');
+        setTo($('clockDate').value, hm, '[data-preset="' + hm + '"]');
+        return;
+      }
+      if (e.target.closest('#clockSet')) { setTo($('clockDate').value, $('clockTime').value, '#clockSet'); return; }
+      // 回到現在之後這顆按鈕會停用，焦點改放「套用」
+      if (e.target.closest('#clockNow')) apply(0, '#clockSet');
     });
     refresh();
     // 每 30 秒更新頂部按鈕，並通知其他畫面（例如「今天抽過的籤」跨過午夜要換一天）
