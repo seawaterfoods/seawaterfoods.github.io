@@ -20,7 +20,12 @@
     clearTimeout(resetDemo._t);
     btn.classList.remove('confirm');
     btn.textContent = '重置示範資料';
-    DemoBackend.reset();
+    // 儲存空間被封鎖時清不掉舊資料，維持原狀並提示
+    try { DemoBackend.reset(); } catch (e) {
+      console.error('[reset]', e);
+      UI.toast('瀏覽器儲存空間無法寫入，示範資料沒有重置', 4000);
+      return;
+    }
     UI.toast('示範資料已重置：餐廳、菜單與超商品類回到初始狀態');
   }
 

@@ -7,6 +7,8 @@
  * 以 node:vm 載入與瀏覽器完全相同的 projects/meal-draw/backend/core/*.js，
  * 注入記憶體 Repository、固定時鐘與固定種子的亂數，直接呼叫 service.handle()。
  * 測試檔在 tools/tests-meal/*.mjs，各自 export default (test, helpers) => {}。
+ * 也用 vm 載入前端的 js/demo-backend.js 與 js/api.js，換上假的 localStorage，
+ * 測 Demo 後端與 Api.call 遇到儲存空間被封鎖、空間滿了或內容被改壞時的處理（tests-meal/05-demo-backend.test.mjs）。
  *
  * Java 對照：@SpringBootTest + MockMvc，Clock 用 Clock.fixed、Random 用固定種子。
  */
@@ -31,22 +33,24 @@ function loadCore(globals = {}) {
 }
 
 /**
- * 用 vm 載入前端的 js/demo-backend.js，只取它的 createCounter。
- * 載入時只定義函式，不碰 localStorage；之後也只呼叫 createCounter，所以 node 下不需要 localStorage。
- */
-function loadDemoBackend() {
-  const context = vm.createContext({});
-  const file = join(root, 'projects', 'meal-draw', 'js', 'demo-backend.js');
-  vm.runInContext(readFileSync(file, 'utf8'), context, { filename: 'demo-backend.js' });
-  return context.DemoBackend;
-}
-
-/**
  * 載入核心，再在同一個 context 載入前端檔（例如 demo-backend.js、api.js），回傳 context。
  * globals 放瀏覽器才有的東西，例如假的 localStorage、setTimeout，用來測 Demo 後端與 Api.call 怎麼處理儲存空間出錯。
+ * demo-backend.js 載入時只定義函式，不碰 localStorage，所以只用 createCounter 時不必給 localStorage。
+ *
+ * 傳了 setTimeout 時會包一層：回呼丟出的例外記進 context.timerErrors，不會讓整個測試程式崩潰，
+ * 測試可以斷言它是空的（瀏覽器裡這種例外只會出現在 console，Promise 也不會失敗）。
  */
 function loadFrontend(files, globals = {}) {
+  const timerErrors = [];
+  if (globals.setTimeout) {
+    const realSetTimeout = globals.setTimeout;
+    globals = {
+      ...globals,
+      setTimeout: (fn, ms) => realSetTimeout(() => { try { fn(); } catch (e) { timerErrors.push(e); } }, ms)
+    };
+  }
   const context = loadCore(globals);
+  context.timerErrors = timerErrors;
   const dir = join(root, 'projects', 'meal-draw', 'js');
   for (const f of files) vm.runInContext(readFileSync(join(dir, f), 'utf8'), context, { filename: f });
   return context;
@@ -87,10 +91,10 @@ export function seeded(seed = 42) {
 export const at = s => new Date(s.replace(' ', 'T') + ':00+08:00');
 
 export function createTestService(opt = {}) {
-  const ctx = loadCore();
+  // 核心與 js/demo-backend.js 載入同一個 context：計數器直接用 Demo 的實作（createCounter），只把時鐘換成固定時鐘
+  const ctx = loadFrontend(['demo-backend.js']);
   const clock = { now: opt.now || at('2026-12-22 12:00') };
-  // 計數器直接用 Demo 的實作（js/demo-backend.js 的 createCounter），只把時鐘換成固定時鐘
-  const counter = loadDemoBackend().createCounter(() => clock.now.getTime());
+  const counter = ctx.DemoBackend.createCounter(() => clock.now.getTime());
   const errors = [];
   const deps = {
     repo: memoryRepo(),

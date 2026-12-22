@@ -62,7 +62,12 @@ var Clock = (function () {
 
   /** focus：重畫抽屜後要拿回焦點的按鈕（選擇器），不然焦點會掉到 body */
   function apply(offset, focus) {
-    DemoBackend.setClockOffset(offset);
+    // 偏移存在 localStorage；被封鎖時寫不進去，時鐘維持原狀
+    try { DemoBackend.setClockOffset(offset); } catch (e) {
+      console.error('[clock]', e);
+      UI.toast('瀏覽器儲存空間無法寫入，示範時鐘沒有改變', 3200);
+      return;
+    }
     refresh();
     UI.emit('clock:changed');
     UI.toast(offset ? '示範時鐘：' + text(DemoBackend.now()) : '示範時鐘回到現在', 2600);
@@ -78,8 +83,12 @@ var Clock = (function () {
       UI.toast('日期或時間格式不對', 2600);
       return;
     }
-    if (Math.abs(ms - Date.now()) > DemoBackend.MAX_CLOCK_OFFSET) {
-      UI.toast('示範時鐘最多撥到前後 400 天', 2600);
+    var max = DemoBackend.MAX_CLOCK_OFFSET;
+    if (Math.abs(ms - Date.now()) > max) {
+      // 日期欄改回示範時鐘目前的日期，免得畫面上留著沒套用的日期
+      $('clockDate').value = parts(DemoBackend.now()).ymd;
+      UI.toast('示範時鐘最多撥到前後 400 天（' + parts(new Date(Date.now() - max)).ymd + ' 到 ' +
+        parts(new Date(Date.now() + max)).ymd + '），日期已改回目前的示範日期', 4000);
       return;
     }
     apply(ms - Date.now(), focus);

@@ -58,12 +58,29 @@ function setTo(ymd, hm, focus) {
     UI.toast('日期或時間格式不對', 2600);
     return;
   }
-  if (Math.abs(ms - Date.now()) > DemoBackend.MAX_CLOCK_OFFSET) {
-    UI.toast('示範時鐘最多撥到前後 400 天', 2600);
+  var max = DemoBackend.MAX_CLOCK_OFFSET;
+  if (Math.abs(ms - Date.now()) > max) {
+    // 日期欄改回示範時鐘目前的日期，免得畫面上留著沒套用的日期
+    $('clockDate').value = parts(DemoBackend.now()).ymd;
+    UI.toast('示範時鐘最多撥到前後 400 天（' + parts(new Date(Date.now() - max)).ymd + ' 到 ' +
+      parts(new Date(Date.now() + max)).ymd + '），日期已改回目前的示範日期', 4000);
     return;
   }
   apply(ms - Date.now(), focus);
 }
+```
+
+**寫不進去就不動**（`js/ui-clock.js`，節錄）：偏移存在 localStorage，瀏覽器封鎖儲存空間時 `setClockOffset` 會丟例外。`apply` 接住後只提示，頂部按鈕、抽屜內容與 `clock:changed` 事件都不動，畫面不會顯示一個其實沒套用的時間：
+
+```js
+function apply(offset, focus) {
+  // 偏移存在 localStorage；被封鎖時寫不進去，時鐘維持原狀
+  try { DemoBackend.setClockOffset(offset); } catch (e) {
+    console.error('[clock]', e);
+    UI.toast('瀏覽器儲存空間無法寫入，示範時鐘沒有改變', 3200);
+    return;
+  }
+  refresh();
 ```
 
 顯示時間也用核心的 `MealPlaces.taipei(date)` 換算，和後端判斷營業時間用的是同一個函式。

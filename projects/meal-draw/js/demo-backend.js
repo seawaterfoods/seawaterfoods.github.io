@@ -28,12 +28,22 @@ var DemoBackend = (function () {
     return Object.keys(MealSchema).every(function (t) { return Array.isArray(db.tables[t]); });
   }
 
+  /**
+   * 整個資料庫放在記憶體的 db，每次寫入再整份存回 localStorage。
+   * 讀不到（被封鎖）或內容不是 JSON 就當成沒有資料；寫不進去（被封鎖、空間滿了）只記警告，
+   * 記憶體裡的資料照用，抽籤不受影響，只是重新整理頁面後要重新 seed。
+   */
   function LocalStorageRepo() {
     var db = null;
     try { db = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch (e) { db = null; }
     if (!usable(db)) db = { version: DB_VERSION, tables: {}, empty: true };
 
-    function save() { db.empty = false; localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function save() {
+      db.empty = false;
+      try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {
+        console.warn('[demo backend] 示範資料無法寫入瀏覽器儲存空間，這次只放在記憶體', e);
+      }
+    }
     function rows(table) { return db.tables[table] || (db.tables[table] = []); }
     function copy(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -107,7 +117,7 @@ var DemoBackend = (function () {
     try {
       localStorage.removeItem('meal_token');
       localStorage.removeItem('meal_demo_secret');
-    } catch (e) { /* 下面寫入示範資料時會再失敗，由 Api.call 回報錯誤 */ }
+    } catch (e) { /* 被封鎖時示範資料只放在記憶體，見 LocalStorageRepo */ }
     var repo = LocalStorageRepo();
     var created = createMealService({
       repo: repo,
@@ -116,13 +126,13 @@ var DemoBackend = (function () {
       counter: counter,
       logError: function (e) { console.error('[demo backend]', e); }
     });
-    // 寫入失敗（空間滿了、被封鎖）會丟例外，service 維持 null，下一次請求再試
+    // 儲存空間寫不進去不會丟例外（save() 已接住）；seed 若因為其他原因失敗，service 維持 null，下一次請求整個重建
     if (repo.isEmpty()) created.seed();
     service = created;
     return service;
   }
 
-  /** 清掉示範資料並重建（餐廳、菜單、超商品類回到初始狀態） */
+  /** 清掉示範資料並重建（餐廳、菜單、超商品類回到初始狀態）。儲存空間被封鎖時 removeItem 會丟例外，由呼叫端提示 */
   function reset() {
     localStorage.removeItem(DB_KEY);
     return create();

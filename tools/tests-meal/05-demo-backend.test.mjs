@@ -15,7 +15,7 @@ export default (test, { assert, loadFrontend }) => {
       removeItem: k => (fail.removeItem ? boom('removeItem') : delete m[k])
     };
   }
-  const quiet = { error() {}, log() {} };
+  const quiet = { error() {}, log() {}, warn() {} };
   function backend(ls) {
     return loadFrontend(['demo-backend.js'], { localStorage: ls, console: quiet }).DemoBackend;
   }
@@ -65,31 +65,60 @@ export default (test, { assert, loadFrontend }) => {
     assert.equal(codes[20], 'RATE_LIMITED');
   });
 
-  /** Api.call 的延遲用 node 的 setTimeout；回傳 [結果, 錯誤] */
-  async function apiCall(ls, action = 'demoInfo') {
-    const ctx = loadFrontend(['demo-backend.js', 'api.js'], { localStorage: ls, console: quiet, setTimeout });
-    const p = ctx.Api.call(action, {});
+  /** Promise 2 秒內沒結果就當失敗，避免 Api.call 卡住時整個測試程式等不完 */
+  function within(p) {
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('Api.call 2 秒內沒有回應')), 2000));
-    try { return [await Promise.race([p, timeout]), null, ctx]; } catch (e) { return [null, e, ctx]; }
+    return Promise.race([p, timeout]);
   }
+  /** Api.call 的延遲用 node 的 setTimeout；回傳 [結果, 錯誤, context] */
+  async function apiCall(ls, action = 'demoInfo', data = {}) {
+    const ctx = loadFrontend(['demo-backend.js', 'api.js'], { localStorage: ls, console: quiet, setTimeout });
+    try { return [await within(ctx.Api.call(action, data)), null, ctx]; } catch (e) { return [null, e, ctx]; }
+  }
+  const DRAW = { lat: DEMO.lat, lng: DEMO.lng };
 
-  test('api：localStorage 整個被封鎖時 Api.call 失敗並回 500，不會一直等', async () => {
-    const [res, err] = await apiCall(storage({}, { getItem: true, setItem: true, removeItem: true }));
-    assert.equal(res, null);
-    assert.equal(err.status, 500);
-    assert.equal(err.code, 'INTERNAL_ERROR');
-    assert.match(err.message, /儲存空間/);
+  test('api：localStorage 整個被封鎖時改用記憶體，連續兩次抽籤都成功', async () => {
+    const ls = storage({}, { getItem: true, setItem: true, removeItem: true });
+    const warns = [];
+    const ctx = loadFrontend(['demo-backend.js', 'api.js'],
+      { localStorage: ls, console: { ...quiet, warn: (...a) => warns.push(a) }, setTimeout });
+    for (let i = 0; i < 2; i++) {
+      const r = await within(ctx.Api.call('guestDraw', DRAW)).then(x => x, e => ({ failed: e.status + ' ' + e.message }));
+      assert.equal(r.ok, true, `第 ${i + 1} 次：${JSON.stringify(r)}`);
+      assert.notEqual(r.kind, 'FALLBACK', '記憶體裡有完整的示範資料');
+    }
+    assert.ok(warns.length > 0, 'save() 寫不進去時要 console.warn');
+    assert.deepEqual(Object.keys(ls.data), [], '沒有寫進任何資料');
+    assert.deepEqual([...ctx.timerErrors], []);
   });
 
-  test('api：寫入示範資料時空間滿了，回 500；之後空間恢復，下一次請求重建成功', async () => {
-    const ls = storage({}, { setItem: true });
+  test('api：寫入示範資料時空間滿了，請求照常成功，資料只在記憶體', async () => {
+    const [res, err, ctx] = await apiCall(storage({}, { setItem: true }), 'guestDraw', DRAW);
+    assert.equal(err, null);
+    assert.equal(res.ok, true);
+    assert.notEqual(res.kind, 'FALLBACK');
+    assert.deepEqual([...ctx.timerErrors], []);
+  });
+
+  test('api：seed 因為儲存空間以外的原因失敗時回 500；下一次請求重建，不沿用沒有資料的 service', async () => {
+    const ls = storage();
     const ctx = loadFrontend(['demo-backend.js', 'api.js'], { localStorage: ls, console: quiet, setTimeout });
-    const err = await ctx.Api.call('guestDraw', {}).then(() => null, e => e);
+    const real = ctx.createMealService;
+    let broken = true;
+    ctx.createMealService = deps => {
+      const s = real(deps);
+      const seed = s.seed;
+      s.seed = () => { if (broken) { broken = false; throw new Error('seed 壞了'); } return seed(); };
+      return s;
+    };
+    const err = await within(ctx.Api.call('guestDraw', DRAW)).then(() => null, e => e);
+    assert.deepEqual([...ctx.timerErrors], [], '例外要在 Api.call 裡接住，不能從計時器丟出去');
     assert.equal(err && err.status, 500);
-    ls.setItem = (k, v) => { ls.data[k] = String(v); };
-    const r = await ctx.Api.call('guestDraw', { lat: DEMO.lat, lng: DEMO.lng });
+    assert.equal(err.code, 'INTERNAL_ERROR');
+    const r = await within(ctx.Api.call('guestDraw', DRAW));
     assert.equal(r.ok, true);
     assert.notEqual(r.kind, 'FALLBACK', '重建後有完整的示範資料');
+    assert.deepEqual([...ctx.timerErrors], []);
   });
 
   test('api：只是清舊 key 失敗（removeItem 丟例外）不影響請求', async () => {

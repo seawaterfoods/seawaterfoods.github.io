@@ -54,7 +54,7 @@ var created = createMealService({
   counter: counter,
   logError: function (e) { console.error('[demo backend]', e); }
 });
-// 寫入失敗（空間滿了、被封鎖）會丟例外，service 維持 null，下一次請求再試
+// 儲存空間寫不進去不會丟例外（save() 已接住）；seed 若因為其他原因失敗，service 維持 null，下一次請求整個重建
 if (repo.isEmpty()) created.seed();
 service = created;
 ```
@@ -70,7 +70,24 @@ service = created;
 
 **資料版本**：`DB_VERSION` 是 2。第一版有帳號與會員資料表，改成只有遊客模式後拿掉了，所以遞增一次。資料表結構或 seed 形狀改了就遞增，舊瀏覽器裡的資料會自動重建。版本相符但內容被改壞（缺 `tables`，或 `MealSchema` 的某張表不是陣列）也一樣當成空資料重建，不然每次抽選都會是 500。頁尾的「重置示範資料」則是手動清掉 `meal_demo_db` 再 seed 一次。
 
-**模擬網路**（`js/api.js`）：請求與回應都先 JSON 序列化再解析，前後端不共用物件；中間加 100～250ms 延遲，按鈕的「處理中」狀態才看得到。瀏覽器封鎖 localStorage 或空間滿了，建立示範資料時會丟例外；這發生在 `setTimeout` 的回呼裡，Promise 不會自己失敗，所以 `Api.call` 用 try/catch 接住，轉成 500「示範資料無法載入，可能是瀏覽器封鎖了儲存空間」，籤筒才會顯示錯誤並解鎖。
+**儲存空間出錯時改用記憶體**（`js/demo-backend.js`，節錄）：資料庫整份放在記憶體的 `db`，每次寫入再存回 localStorage。瀏覽器設定成封鎖網站資料（例如 Chrome 的「封鎖所有 Cookie」）時 `getItem` 會丟 `SecurityError`，空間滿了 `setItem` 會丟 `QuotaExceededError`。讀不到就當成沒有資料，寫不進去只記一筆警告，記憶體裡的示範資料照用，抽籤不受影響，只是重新整理頁面後要重新 seed：
+
+```js
+var db = null;
+try { db = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch (e) { db = null; }
+if (!usable(db)) db = { version: DB_VERSION, tables: {}, empty: true };
+
+function save() {
+  db.empty = false;
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {
+    console.warn('[demo backend] 示範資料無法寫入瀏覽器儲存空間，這次只放在記憶體', e);
+  }
+}
+```
+
+頁尾「重置示範資料」要先 `removeItem` 清掉舊資料，被封鎖時這一步會丟例外；`js/main.js` 接住後提示「瀏覽器儲存空間無法寫入，示範資料沒有重置」，資料維持原狀。
+
+**模擬網路**（`js/api.js`）：請求與回應都先 JSON 序列化再解析，前後端不共用物件；中間加 100～250ms 延遲，按鈕的「處理中」狀態才看得到。`DemoBackend.service()` 在第一次請求時才建立示範資料，這一步發生在 `setTimeout` 的回呼裡，丟出的例外不會讓 Promise 失敗。儲存空間的錯誤已經在 `save()` 接住，`Api.call` 的 try/catch 留著接其他沒預期到的失敗，轉成 500「示範後端無法建立示範資料，請重新整理頁面再試」，籤筒才會顯示錯誤並解鎖。
 
 **示範資料**：店家來源有 22 個（18 家餐廳、4 間超商門市），其中 15 家餐廳有菜單，共 88 道菜，另有 15 個超商品類。全部虛構，從 meal-draw 的 `demo-data.yml` 轉來。
 

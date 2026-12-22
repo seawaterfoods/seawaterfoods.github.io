@@ -222,7 +222,7 @@ projects/meal-draw/
 node tools/test-meal.mjs           # 後端核心（記憶體 Repository、固定時鐘、固定種子亂數）
 ```
 
-會載入 `tools/tests-meal/*.mjs` 全部檔案，沒有篩選參數。
+會載入 `tools/tests-meal/*.mjs` 全部檔案，沒有篩選參數。也用 `node:vm` 載入前端的 `js/demo-backend.js` 與 `js/api.js`，換上假的 localStorage，測 Demo 後端與 `Api.call` 遇到儲存空間被封鎖、空間滿了或資料被改壞時的處理。
 
 ## GitHub Pages 設定
 
