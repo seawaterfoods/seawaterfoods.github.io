@@ -51,6 +51,7 @@ projects/meal-draw/
     ├─ seed.js     虛構的店家來源、餐廳菜單、超商品類
     ├─ place.js    店家來源、營業時間、距離、台北時間
     ├─ schema.js   資料表欄位與主鍵（只有 restaurants、menu_items、convenience_items）
+    ├─ engine.js   抽選引擎：純邏輯，平均抽店、抽菜、配超商組合與保底
     ├─ service.js  單一入口 + 路由 + 統一錯誤格式
     └─ modules/    各功能（相當於 Controller + Service）
 ```

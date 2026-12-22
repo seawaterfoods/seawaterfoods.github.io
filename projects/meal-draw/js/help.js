@@ -20,7 +20,8 @@ var Help = (function () {
   var TOPICS = [
     { id: 'architecture', group: '基礎架構', title: '整體架構：從 Spring Boot 搬進瀏覽器', hint: '先看這篇，掌握全貌' },
     { id: 'help', group: '基礎架構', title: '「？」說明系統', hint: '右上角 📘 實作說明旁的 ?，或在網址加 ?help=demo-mode、?guide=1' },
-    { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份核心換掉外部依賴', hint: '點右上角 DEMO 標籤，或 🛠 API 看每次請求' }
+    { id: 'demo-mode', group: '基礎架構', title: 'Demo 模式：同一份核心換掉外部依賴', hint: '點右上角 DEMO 標籤，或 🛠 API 看每次請求' },
+    { id: 'draw-engine', group: '遊客抽選', title: '抽選引擎：平均抽店、抽菜、配超商組合', hint: '「搖一支籤」旁的 ?；規則的測試在 tools/tests-meal/03-engine.test.mjs，用 node tools/test-meal.mjs 執行' }
   ];
 
   var cache = {};
